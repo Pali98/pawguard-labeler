@@ -97,6 +97,8 @@ button.lbl.empty { border-style: dashed; }
 .kv { display: flex; justify-content: space-between; gap: 10px; margin: 3px 0; }
 .kv b { font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .btnrow { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.addrow { display: flex; gap: 6px; }
+.addrow input { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 7px; padding: 4px 8px; }
 #syncBtn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .timeline { background: var(--panel); border-top: 1px solid var(--border); padding: 4px 0 6px; user-select: none; -webkit-user-select: none; }
 #overview, #tl { display: block; }
@@ -167,7 +169,7 @@ dialog td:first-child { white-space: nowrap; }
       <div class="panel">
         <h3 id="paletteTitle">Labels</h3>
         <span class="seg" id="modeSeg"><button data-mode="relabel" class="on">Segment umbenennen</button><button data-mode="from">Ab Playhead neu</button></span>
-        <p class="hint">Shift-Klick auf ein Label: ab dem Playhead ein neues Segment.</p>
+        <p class="hint" id="paletteHint">Shift-Klick auf ein Label: ab dem Playhead ein neues Segment.</p>
         <div id="palette"></div>
       </div>
       <div class="panel" id="syncPanel"></div>
@@ -189,7 +191,7 @@ dialog td:first-child { white-space: nowrap; }
     <tr><td><kbd>S</kbd></td><td>Segment am Playhead teilen</td></tr>
     <tr><td><kbd>U</kbd></td><td>Segment als unsicher markieren (an/aus)</td></tr>
     <tr><td><kbd>⌫</kbd></td><td>Segment löschen (der linke Nachbar übernimmt die Zeit)</td></tr>
-    <tr><td><kbd>1</kbd> bis <kbd>4</kbd>, <kbd>↑</kbd> <kbd>↓</kbd></td><td>Aktive Spur wählen</td></tr>
+    <tr><td><kbd>1</kbd> bis <kbd>3</kbd>, <kbd>↑</kbd> <kbd>↓</kbd></td><td>Aktive Spur wählen (Verhalten, Kopfbewegung, Jagdphase)</td></tr>
     <tr><td><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></td><td>Zoom rein / raus / ganze Session</td></tr>
     <tr><td><kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd></td><td>Rückgängig / Wiederholen</td></tr>
     <tr><td><kbd>⌘S</kbd></td><td>Speichern</td></tr>
@@ -204,31 +206,61 @@ dialog td:first-child { white-space: nowrap; }
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const TOOL = 'PawGuard Video-Labeler 1.0';
+const TOOL = 'PawGuard Video-Labeler 2.0';
+const EXPORT_SCHEMA = 5;   // Format von labels_video.csv: Spuren behavior, head_motion, hunt_phase
 
-// ---------- Label-Schema: Reihenfolge, Gruppen, Farben ----------
-const LEVEL_TITLES = { posture: 'Haltung', activity: 'Aktivität', head: 'Kopf', hunt_phase: 'Jagdphase', behavior: 'Verhalten' };
-const EDIT_PREF = ['posture', 'activity', 'head', 'hunt_phase', 'behavior'];
-const GAPFREE = new Set(['posture', 'activity', 'head', 'behavior']);
+// ---------- Label-Schema v5: Titel, Reihenfolge, Gruppen, Farben ----------
+// Wird mit dem Schema aus session.json zusammengefuehrt. Aeltere Sessions (v4) werden beim Laden umgerechnet.
+const V5_SCHEMA = {
+  behavior: {
+    unknown: 'Außer Sicht / unklar', lying: 'Liegen', sitting: 'Sitzen', standing: 'Stehen', crouched: 'Kauern',
+    walking: 'Laufen', trotting: 'Traben', running: 'Sprinten', jump_up: 'Springen hoch', jump_down: 'Springen runter', climbing: 'Klettern',
+    eating: 'Fressen', drinking: 'Trinken', groom_paw: 'Pfoten', groom_face: 'Gesicht', groom_belly: 'Bauch', groom_flank: 'Flanke & Rücken',
+    groom_tail: 'Schwanz', groom_rear: 'Hinterteil', grooming: 'Putzen sonstiges', claw_horizontal: 'Kratzen horizontal',
+    claw_vertical: 'Kratzen vertikal', scratch_ear: 'Am Ohr kratzen', scratch_collar: 'Am Halsband kratzen', scratching: 'Hinterbein sonstiges',
+    toileting: 'Toilettengang', covering: 'Scharren', playing: 'Spielen', social: 'Sozialkontakt', sniffing: 'Schnüffeln',
+    head_rub: 'Köpfchen geben', stretching: 'Strecken', rolling: 'Wälzen', shaking: 'Schütteln', hunting: 'Jagdverhalten' },
+  behavior_group: {
+    unknown: 'general', lying: 'rest', sitting: 'rest', standing: 'rest', crouched: 'rest', walking: 'locomotion', trotting: 'locomotion',
+    running: 'locomotion', jump_up: 'vertical', jump_down: 'vertical', climbing: 'vertical', eating: 'intake', drinking: 'intake',
+    groom_paw: 'grooming', groom_face: 'grooming', groom_belly: 'grooming', groom_flank: 'grooming', groom_tail: 'grooming',
+    groom_rear: 'grooming', grooming: 'grooming', claw_horizontal: 'scratch', claw_vertical: 'scratch', scratch_ear: 'scratch',
+    scratch_collar: 'scratch', scratching: 'scratch', toileting: 'toilet', covering: 'toilet', playing: 'social', social: 'social',
+    sniffing: 'social', head_rub: 'social', stretching: 'other', rolling: 'other', shaking: 'other', hunting: 'hunt' },
+  head_motion: { turn_left: 'Drehen links', turn_right: 'Drehen rechts', raise: 'Heben', lower: 'Senken' },
+  hunt_phase: { searching: 'Suchen', fixating: 'Fixieren', chattering: 'Keckern', stalking: 'Anschleichen', crouching: 'Lauern',
+    ready: 'Bereit machen', pounce: 'Sprung', leap_up: 'Sprung nach oben', paw_swipe: 'Pfotenschlag', chase: 'Verfolgen',
+    catch: 'Packen / Fangen', kill_bite: 'Tötungsbiss', prey_play: 'Spielen mit Beute', prey_carry: 'Beute tragen',
+    prey_eat: 'Beute fressen', abort: 'Abbruch' },
+  hunt_phase_stage: { searching: 'preparation', fixating: 'preparation', chattering: 'preparation', stalking: 'preparation',
+    crouching: 'preparation', ready: 'preparation', pounce: 'attack', leap_up: 'attack', paw_swipe: 'attack', chase: 'attack',
+    catch: 'attack', kill_bite: 'attack', prey_play: 'after_catch', prey_carry: 'after_catch', prey_eat: 'after_catch', abort: 'after_catch' },
+};
+const LEVEL_TITLES = { behavior: 'Verhalten', head_motion: 'Kopfbewegung', hunt_phase: 'Jagdphase' };
+const EDIT_PREF = ['behavior', 'head_motion', 'hunt_phase'];
+const GAPFREE = new Set(['behavior']);
+const EVENT_LEVELS = new Set(['head_motion']);   // kurze Ereignisse, dazwischen leer
+const EVENT_MS = 500;                              // Startlaenge einer neuen Kopfbewegung
 const ORDER = {
-  posture: ['lying', 'sitting', 'standing', 'crouched', 'moving', 'unknown'],
-  activity: ['none', 'unknown', 'walking', 'trotting', 'running', 'jump_up', 'jump_down', 'climbing', 'eating', 'drinking',
-    'groom_paw', 'groom_face', 'groom_belly', 'groom_flank', 'groom_tail', 'groom_rear', 'grooming',
+  behavior: ['unknown', 'lying', 'sitting', 'standing', 'crouched', 'walking', 'trotting', 'running', 'jump_up', 'jump_down', 'climbing',
+    'eating', 'drinking', 'groom_paw', 'groom_face', 'groom_belly', 'groom_flank', 'groom_tail', 'groom_rear', 'grooming',
     'claw_horizontal', 'claw_vertical', 'scratch_ear', 'scratch_collar', 'scratching', 'toileting', 'covering',
     'playing', 'social', 'sniffing', 'head_rub', 'stretching', 'rolling', 'shaking', 'hunting'],
-  head: ['neutral', 'head_up', 'head_down', 'head_turn_left', 'head_turn_right'],
+  head_motion: ['turn_left', 'turn_right', 'raise', 'lower'],
   hunt_phase: ['searching', 'fixating', 'chattering', 'stalking', 'crouching', 'ready', 'pounce', 'leap_up', 'paw_swipe',
     'chase', 'catch', 'kill_bite', 'prey_play', 'prey_carry', 'prey_eat', 'abort'],
 };
-const GROUP_ORDER = ['general', 'posture', 'locomotion', 'vertical', 'intake', 'grooming', 'head', 'scratch', 'toilet', 'social', 'other', 'hunt', 'preparation', 'attack', 'after_catch'];
-const GROUP_TITLES = { general: 'Allgemein', posture: 'Haltung', locomotion: 'Fortbewegung', vertical: 'Springen & Klettern',
+const GROUP_ORDER = ['general', 'rest', 'posture', 'locomotion', 'vertical', 'intake', 'grooming', 'head', 'scratch', 'toilet', 'social', 'other', 'custom', 'hunt', 'preparation', 'attack', 'after_catch'];
+const GROUP_TITLES = { general: 'Allgemein', rest: 'Ruhe', posture: 'Haltung', locomotion: 'Fortbewegung', vertical: 'Springen & Klettern',
   intake: 'Fressen & Trinken', grooming: 'Putzen', head: 'Kopf', scratch: 'Kratzen', toilet: 'Toilette', social: 'Spiel & Sozial',
-  other: 'Sonstiges', hunt: 'Jagd', preparation: 'Vorbereitung', attack: 'Angriff', after_catch: 'Nach dem Fang' };
-const GROUP_COLORS = { general: '#8E8E93', posture: '#0A84FF', locomotion: '#2FA84F', vertical: '#AF52DE', intake: '#A2845E',
-  grooming: '#F2306A', head: '#32ADE6', scratch: '#FF9500', toilet: '#00A9A2', social: '#5856D6', other: '#2A9DB8', hunt: '#FF3B30',
+  other: 'Sonstiges', custom: 'Eigene Labels', hunt: 'Jagd', preparation: 'Vorbereitung', attack: 'Angriff', after_catch: 'Nach dem Fang' };
+const GROUP_COLORS = { general: '#8E8E93', rest: '#0A84FF', posture: '#0A84FF', locomotion: '#2FA84F', vertical: '#AF52DE', intake: '#A2845E',
+  grooming: '#F2306A', head: '#32ADE6', scratch: '#FF9500', toilet: '#00A9A2', social: '#5856D6', other: '#2A9DB8', custom: '#1FB3C8', hunt: '#FF3B30',
   preparation: '#E8962A', attack: '#FF5A36', after_catch: '#A8743A' };
-const POSTURE_COLORS = { lying: '#5E5CE6', sitting: '#0A84FF', standing: '#3B9BE0', crouched: '#2A9DB8', moving: '#2FA84F', unknown: '#8E8E93' };
-const HEAD_COLORS = { neutral: '#8E8E93', head_up: '#D69E00', head_down: '#A0661A', head_turn_left: '#32ADE6', head_turn_right: '#0068C0' };
+const POSTURE_COLORS = { lying: '#5E5CE6', sitting: '#0A84FF', standing: '#3B9BE0', crouched: '#2A7FB8' };
+const HEAD_COLORS = { turn_left: '#32ADE6', turn_right: '#0068C0', raise: '#D69E00', lower: '#A0661A' };
+const V4_HEAD_POS = { neutral: [0, 0], head_turn_left: [-1, 0], head_turn_right: [1, 0], head_up: [0, 1], head_down: [0, -1] };
+const CUSTOM_KEY = 'pg-video-labeler:custom-labels';
 const AXIS_COLORS = ['#FF453A', '#28B04C', '#0A84FF'];
 const EVENT_NAMES = { sync_marker: 'Sync', collar_adjusted: 'Halsband', collar_check_ok: 'Check', video_start: 'Video an',
   video_stop: 'Video aus', device_clock_reset: 'Uhr-Reset' };
@@ -240,7 +272,7 @@ const L = { gutter: 112, ruler: 22, trackH: 30, trackGap: 2, sensorH: 84, sensor
 // ---------- Zustand ----------
 const S = {
   loaded: false, meta: {}, schema: {}, sessionId: '', duration: 0, imu: null, events: [],
-  original: {}, passthrough: [], levels: [], tracks: {}, active: 'activity',
+  original: {}, passthrough: [], levels: [], tracks: {}, active: 'behavior', migrated: false, eventHint: false,
   playhead: 0, viewT0: 0, windowMs: 10000, rate: 1,
   hasVideo: false, videoDur: 0, videoURL: null, videoName: '', videoStartMs: 0, offsetMs: 0,
   playing: false, lastTick: 0, history: [], future: [], unsaved: false, savedOnce: false,
@@ -291,8 +323,7 @@ function titleOf(level, label) {
 }
 function groupOf(level, label) {
   const sc = S.schema;
-  if (level === 'activity') return sc.activity_group && sc.activity_group[label];
-  if (level === 'behavior') return sc.behavior_group && sc.behavior_group[label];
+  if (level === 'behavior') return (sc.behavior_group && sc.behavior_group[label]) || (String(label).startsWith('custom_') ? 'custom' : null);
   if (level === 'hunt_phase') return sc.hunt_phase_stage && sc.hunt_phase_stage[label];
   return null;
 }
@@ -303,11 +334,84 @@ function displayOf(level, label) {
 }
 function colorOf(level, label) {
   if (label == null) return null;
-  if (level === 'posture') return POSTURE_COLORS[label] || hashColor(label);
-  if (level === 'head') return HEAD_COLORS[label] || hashColor(label);
+  if (level === 'head_motion') return HEAD_COLORS[label] || hashColor(label);
   const g = groupOf(level, label);
+  if (level === 'behavior' && (g === 'rest' || g === 'posture') && POSTURE_COLORS[label]) return POSTURE_COLORS[label];
   if (level === 'hunt_phase') return GROUP_COLORS[g] || '#FF9500';
   return GROUP_COLORS[g] || hashColor(label);
+}
+function buildSchema(sessionSchema, extraCustom) {
+  const sc = {};
+  for (const [k, v] of Object.entries(V5_SCHEMA)) sc[k] = { ...v };
+  for (const [k, v] of Object.entries(sessionSchema || {})) if (v && typeof v === 'object') sc[k] = { ...(sc[k] || {}), ...v };
+  for (const [key, title] of Object.entries(extraCustom || {})) {
+    if (!sc.behavior[key]) sc.behavior[key] = title;
+    sc.behavior_group[key] = 'custom';
+  }
+  return sc;
+}
+
+// ---------- Eigene Labels ----------
+function customKey(title) {
+  const folded = title.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/ß/g, 'ss');
+  const slug = folded.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  return 'custom_' + (slug || 'label');
+}
+function loadStoredCustom() { try { return JSON.parse(localStorage.getItem(CUSTOM_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function storeCustom(map) { try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(map)); } catch (e) { /* egal */ } }
+function addCustomLabel(raw) {
+  const title = String(raw || '').trim();
+  if (!title) return null;
+  const key = customKey(title);
+  if (!S.schema.behavior[key]) S.schema.behavior[key] = title;
+  S.schema.behavior_group[key] = 'custom';
+  const stored = loadStoredCustom(); stored[key] = S.schema.behavior[key]; storeCustom(stored);
+  return key;
+}
+function usedCustomLabels() {
+  const out = {};
+  for (const g of S.tracks.behavior || []) if (g.label && g.label.startsWith('custom_')) out[g.label] = titleOf('behavior', g.label);
+  return out;
+}
+
+// ---------- Umrechnung von Schema v4 ----------
+// v4 hatte vier Spuren (posture, activity, head, hunt_phase). Daraus wird:
+//  behavior    = Aktivitaet; bei "none"/"unknown" die Haltung ("moving" wird zu "walking", als unsicher markiert)
+//  head_motion = aus jedem Wechsel der Kopfhaltung eine kurze Bewegung (als unsicher markiert, am Video pruefen)
+function migrateV4(by, dur) {
+  if (!by.posture && !by.activity && !by.head) return { by, migrated: false };
+  const out = {};
+  for (const [lvl, arr] of Object.entries(by)) if (!['posture', 'activity', 'head'].includes(lvl)) out[lvl] = arr;
+  const P = normalize(by.posture || [], dur), A = normalize(by.activity || [], dur);
+  const cuts = [...new Set([0, dur, ...P.map(g => g.s), ...A.map(g => g.s)])].sort((a, b) => a - b);
+  const beh = [];
+  for (let k = 0; k < cuts.length - 1; k++) {
+    const s = cuts[k], e = cuts[k + 1]; if (e <= s) continue;
+    const m = (s + e) / 2, p = P[idxAt(P, m)], a = A[idxAt(A, m)];
+    let label, unsure = !!(p.unsure || a.unsure), huntId = a.huntId ?? null;
+    if (a.label && a.label !== 'none' && a.label !== 'unknown') label = a.label;
+    else if (p.label === 'moving') { label = 'walking'; unsure = true; }
+    else if (p.label && p.label !== 'unknown') label = p.label;
+    else label = 'unknown';
+    if (!SEQ_LABELS.has(label)) huntId = null;
+    beh.push({ s, e, label, unsure, huntId });
+  }
+  out.behavior = mergeSame(beh);
+  const H = (by.head || []).filter(g => g.e > g.s && g.label).sort((a, b) => a.s - b.s), evs = [];
+  for (let k = 1; k < H.length; k++) {
+    const p = V4_HEAD_POS[H[k - 1].label], n = V4_HEAD_POS[H[k].label];
+    if (!p || !n) continue;
+    const dx = n[0] - p[0], dy = n[1] - p[1];
+    if (!dx && !dy) continue;
+    evs.push({ t: H[k].s, label: Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'turn_left' : 'turn_right') : (dy > 0 ? 'raise' : 'lower') });
+  }
+  out.head_motion = [];
+  evs.forEach((ev, k) => {
+    const prevT = k > 0 ? evs[k - 1].t : -Infinity, nextT = k < evs.length - 1 ? evs[k + 1].t : Infinity;
+    const s = Math.max(0, ev.t - 400, (prevT + ev.t) / 2), e = Math.min(dur, ev.t + 400, (ev.t + nextT) / 2);
+    if (e - s >= MIN_MS) out.head_motion.push({ s, e, label: ev.label, unsure: true, huntId: null });
+  });
+  return { by: out, migrated: true };
 }
 function orderedKeys(level) {
   let keys = Object.keys(S.schema[level] || {});
@@ -436,29 +540,35 @@ async function loadFiles(list) {
   if (S.loaded && S.unsaved && !confirm('Es gibt ungespeicherte Änderungen. Trotzdem eine andere Session laden? Dein Entwurf bleibt im Browser gesichert.')) return;
   try {
     const session = JSON.parse(await files['session.json'].text());
-    const orig = parseLabels(await files['labels.csv'].text());
+    const origRaw = parseLabels(await files['labels.csv'].text());
     const resumed = !!files['labels_video.csv'];
-    const work = resumed ? parseLabels(await files['labels_video.csv'].text()) : orig;
+    const workRaw = resumed ? parseLabels(await files['labels_video.csv'].text()) : origRaw;
     const imu = parseIMU(await files['imu.csv'].text());
     const events = files['events.csv'] ? parseEvents(await files['events.csv'].text()) : [];
-    let offset = 0;
-    if (files['video_sync.json']) { try { offset = +JSON.parse(await files['video_sync.json'].text()).video_offset_ms || 0; } catch (e) { /* ignorieren */ } }
+    let offset = 0, syncCustom = {};
+    if (files['video_sync.json']) {
+      try { const j = JSON.parse(await files['video_sync.json'].text()); offset = +j.video_offset_ms || 0; syncCustom = j.custom_labels || {}; } catch (e) { /* ignorieren */ }
+    }
 
-    S.meta = session.meta || {}; S.schema = session.label_schema || {};
+    S.meta = session.meta || {};
+    S.schema = buildSchema(session.label_schema, { ...loadStoredCustom(), ...syncCustom });
     S.sessionId = S.meta.session_id || 'session';
     S.imu = imu; S.events = events;
     let dur = (S.meta.end_unix_ms && S.meta.start_unix_ms) ? S.meta.end_unix_ms - S.meta.start_unix_ms : 0;
-    for (const arr of Object.values(orig)) for (const g of arr) dur = Math.max(dur, g.e);
+    for (const arr of Object.values(origRaw)) for (const g of arr) dur = Math.max(dur, g.e);
     if (imu.n) dur = Math.max(dur, imu.t[imu.n - 1]);
     S.duration = Math.max(1000, Math.round(dur));
 
+    const mo = migrateV4(origRaw, S.duration), mw = resumed ? migrateV4(workRaw, S.duration) : mo;
+    const orig = mo.by, work = mw.by;
+    S.migrated = mo.migrated || mw.migrated;
     const present = new Set([...Object.keys(orig), ...Object.keys(work)]);
     S.levels = EDIT_PREF.filter(l => present.has(l) || (S.schema[l] && Object.keys(S.schema[l]).length));
     S.original = {}; S.tracks = {};
     for (const l of S.levels) { S.original[l] = normalize(orig[l] || [], S.duration); S.tracks[l] = normalize(work[l] || [], S.duration); }
     S.passthrough = [];
     for (const [lvl, arr] of Object.entries(orig)) if (!S.levels.includes(lvl)) for (const g of arr) S.passthrough.push({ level: lvl, ...g });
-    S.active = S.levels.includes('activity') ? 'activity' : S.levels[0];
+    S.active = S.levels.includes('behavior') ? 'behavior' : S.levels[0];
 
     const vsEvent = events.find(e => e.event === 'video_start');
     S.videoStartMs = S.meta.video_start_ms != null ? +S.meta.video_start_ms : (vsEvent ? vsEvent.t : 0);
@@ -486,6 +596,9 @@ async function loadFiles(list) {
         ['Entwurf wiederherstellen', () => { restoreDraft(draft); hideBanner(); toast('Entwurf wiederhergestellt'); }],
         ['Verwerfen', () => { clearDraft(); hideBanner(); }],
       ]);
+    } else if (S.migrated) {
+      showBanner('Diese Session hat noch das alte Schema v4 und wurde umgerechnet: Haltung und Aktivität sind jetzt die Spur „Verhalten“. Aus den Kopf-Labels wurden kurze Kopfbewegungen, als unsicher markiert. Prüf sie am Video.' +
+        (resumed ? ' Deine gespeicherte Fassung (labels_video.csv) wurde übernommen.' : ''), [['OK', hideBanner]]);
     } else if (resumed) {
       showBanner('labels_video.csv geladen: Du arbeitest an deiner gespeicherten Fassung weiter.', [['OK', hideBanner]]);
     } else if (!S.hasVideo) {
@@ -506,7 +619,8 @@ function loadDraft() { try { const r = localStorage.getItem(draftKey()); return 
 function clearDraft() { try { localStorage.removeItem(draftKey()); } catch (e) { /* egal */ } }
 function restoreDraft(d) {
   pushHistory();
-  for (const l of S.levels) if (Array.isArray(d.tracks[l])) S.tracks[l] = normalize(d.tracks[l], S.duration);
+  const tracks = migrateV4(d.tracks, S.duration).by;   // Entwuerfe aus dem alten Labeler (v4) umrechnen
+  for (const l of S.levels) if (Array.isArray(tracks[l])) S.tracks[l] = normalize(tracks[l], S.duration);
   S.offsetMs = +d.offsetMs || 0;
   afterChange();
 }
@@ -600,21 +714,37 @@ function setActive(level) {
 // Eine Jagdphase, die in eine leere Stelle gesetzt wird, endet automatisch mit der Jagd- bzw. Spielsequenz
 function clipToSequence(lvl, j) {
   if (lvl !== 'hunt_phase') return;
-  const seqLevel = S.levels.includes('activity') ? 'activity' : (S.levels.includes('behavior') ? 'behavior' : null);
+  const seqLevel = S.levels.includes('behavior') ? 'behavior' : null;
   if (!seqLevel) return;
   const a = S.tracks[lvl], g = a[j], seqArr = S.tracks[seqLevel];
   const seq = seqArr[idxAt(seqArr, clamp(S.playhead, g.s, g.e - 1))];
   if (!seq || !SEQ_LABELS.has(seq.label)) {
-    toast('Hinweis: Jagdphasen gehören in eine Jagd oder ein Spiel. Setz in der Aktivität zuerst „Jagdverhalten“ oder „Spielen“.', 6000);
+    toast('Hinweis: Jagdphasen gehören in eine Jagd oder ein Spiel. Setz im Verhalten zuerst „Jagdverhalten“ oder „Spielen“.', 6000);
     return;
   }
   if (g.e > seq.e + 0.5) { a.splice(j + 1, 0, { s: seq.e, e: g.e, label: null, unsure: false, huntId: null }); g.e = seq.e; }
   if (g.s < seq.s - 0.5) { a.splice(j, 0, { s: g.s, e: seq.s, label: null, unsure: false, huntId: null }); g.s = seq.s; }
 }
+// Kopfbewegung: In einer leeren Stelle entsteht am Playhead ein kurzes Ereignis (EVENT_MS lang)
+function insertEvent(label) {
+  const lvl = S.active, a = S.tracks[lvl], i = curIndex(), g = a[i], T = S.playhead;
+  pushHistory();
+  const s0 = T - g.s < MIN_MS ? g.s : T;
+  let e0 = Math.min(g.e, s0 + EVENT_MS); if (g.e - e0 < MIN_MS) e0 = g.e;
+  const parts = [];
+  if (s0 > g.s) parts.push({ ...g, e: s0 });
+  parts.push({ s: s0, e: e0, label, unsure: false, huntId: null });
+  if (e0 < g.e) parts.push({ ...g, s: e0 });
+  a.splice(i, 1, ...parts);
+  S.tracks[lvl] = mergeSame(a);
+  afterChange();
+  if (!S.eventHint) { S.eventHint = true; toast('Kopfbewegung eingefügt (0,5 s). Das Ende ziehst du mit der Maus oder setzt es mit B.', 6000); }
+}
 function relabel(label) {
   const lvl = S.active, a = S.tracks[lvl], i = curIndex();
   if (label == null && GAPFREE.has(lvl)) return;
   if (a[i].label === label) return;
+  if (EVENT_LEVELS.has(lvl) && a[i].label == null && label != null) { insertEvent(label); return; }
   pushHistory();
   const wasEmpty = a[i].label == null;
   a[i].label = label; a[i].huntId = null;
@@ -640,6 +770,7 @@ function fromHere(label) {
   if (label == null && GAPFREE.has(lvl)) return;
   const a = S.tracks[lvl], i = curIndex(), g = a[i], T = S.playhead;
   if (g.label === label) return;
+  if (EVENT_LEVELS.has(lvl) && g.label == null && label != null) { insertEvent(label); return; }
   pushHistory();
   let j = i;
   if (T - g.s >= MIN_MS && g.e - T >= MIN_MS) { a.splice(i, 1, { ...g, e: T }, { ...g, s: T }); j = i + 1; }
@@ -710,7 +841,7 @@ function nudgeOffset(d) {
 
 // ---------- Speichern ----------
 function buildExport() {
-  const seqLevel = S.levels.includes('activity') ? 'activity' : (S.levels.includes('behavior') ? 'behavior' : null);
+  const seqLevel = S.levels.includes('behavior') ? 'behavior' : null;
   let maxId = 0;
   for (const l of S.levels) for (const arr of [S.tracks[l], S.original[l]]) for (const g of arr) if (g.huntId != null) maxId = Math.max(maxId, g.huntId);
   if (seqLevel) for (const g of S.tracks[seqLevel]) {
@@ -743,6 +874,9 @@ function buildExport() {
   const sync = {
     session_id: S.sessionId,
     label_schema_version: S.meta.label_schema_version ?? null,
+    labels_video_schema_version: EXPORT_SCHEMA,
+    migrated_from_schema: S.migrated ? 4 : null,
+    custom_labels: usedCustomLabels(),
     source: 'video_review',
     time_base: 'Alle Zeiten in labels_video.csv sind Sensorzeit (t_ms der imu.csv).',
     video_file: S.videoName || null,
@@ -810,14 +944,30 @@ function renderPalette() {
       `</div></div>`;
   }
   if (!GAPFREE.has(lvl)) html += `<div class="pgroup"><div class="pbtns"><button class="lbl empty" data-label="" style="--c:#8E8E93">Leer (kein Label)</button></div></div>`;
+  if (lvl === 'behavior') html += `<div class="pgroup"><div class="ptitle">Eigenes Label hinzufügen</div><div class="addrow"><input id="newLabel" type="text" maxlength="40" placeholder="z. B. Gähnen"><button id="addLabelBtn">Hinzufügen</button></div></div>`;
   $('#palette').innerHTML = html;
   $('#paletteTitle').textContent = 'Labels: ' + (LEVEL_TITLES[lvl] || lvl);
+  $('#paletteHint').textContent = {
+    behavior: 'Klick: Segment am Playhead umbenennen. Shift-Klick: ab dem Playhead ein neues Segment.',
+    head_motion: 'Klick an einer leeren Stelle: Kopfbewegung am Playhead einfügen (0,5 s). Klick auf eine Bewegung: umbenennen. Leer: Bewegung entfernen.',
+    hunt_phase: 'Jagdphasen nur innerhalb von Jagd oder Spiel. Shift-Klick: ab dem Playhead eine neue Phase.',
+  }[lvl] || 'Shift-Klick auf ein Label: ab dem Playhead ein neues Segment.';
   S.curKey = '';
+}
+function submitCustomLabel() {
+  const input = $('#newLabel'); if (!input) return;
+  const key = addCustomLabel(input.value);
+  if (!key) { toast('Gib zuerst einen Namen ein'); return; }
+  input.value = ''; input.blur();
+  renderPalette();
+  toast('Label „' + titleOf('behavior', key) + '“ angelegt. Klick es an, um es zu setzen.');
 }
 function highlightPalette(label) {
   for (const b of document.querySelectorAll('#palette button.lbl')) b.classList.toggle('cur', (b.dataset.label || null) === (label ?? null));
 }
+$('#palette').addEventListener('keydown', e => { if (e.target.id === 'newLabel' && e.key === 'Enter') { e.preventDefault(); submitCustomLabel(); } });
 $('#palette').addEventListener('click', e => {
+  if (e.target.closest('#addLabelBtn')) { submitCustomLabel(); return; }
   const b = e.target.closest('button.lbl'); if (!b) return;
   const label = b.dataset.label || null;
   if (e.shiftKey || S.mode === 'from') fromHere(label); else relabel(label);
@@ -1046,9 +1196,9 @@ function drawOverview() {
   const w = W, h = 26, pad = 8, pw = w - pad * 2, xo = T => pad + T / S.duration * pw;
   octx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.clearRect(0, 0, w, h);
   octx.fillStyle = C.trackBg; octx.fillRect(pad, 3, pw, 14);
-  const lvl = S.levels.includes('activity') ? 'activity' : S.active;
+  const lvl = S.levels.includes('behavior') ? 'behavior' : S.active;
   for (const g of S.tracks[lvl]) {
-    if (g.label == null || (lvl === 'activity' && g.label === 'none')) continue;
+    if (g.label == null || g.label === 'unknown') continue;
     octx.fillStyle = colorOf(lvl, g.label); octx.fillRect(xo(g.s), 3, Math.max(1, xo(g.e) - xo(g.s)), 14);
   }
   if (S.hasVideo && S.videoDur) { octx.fillStyle = '#2FA84F'; octx.fillRect(xo(vStart()), 19, Math.max(1, xo(vStart() + S.videoDur * 1000) - xo(vStart())), 3); }
