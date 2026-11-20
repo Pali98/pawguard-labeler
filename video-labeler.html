@@ -47,9 +47,28 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .err { color: var(--danger); min-height: 1em; }
 
 /* App */
-#app { height: 100%; display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; }
+#app { height: 100%; display: grid;
+  grid-template-columns: minmax(0,1fr) 340px;
+  grid-template-rows: auto auto minmax(0,1fr) auto auto;
+  grid-template-areas: "header header" "banner banner" "video side" "transport side" "timeline timeline"; }
 #app[hidden] { display: none; }
-#app > header { grid-row: 1; } #banner { grid-row: 2; } #app > main { grid-row: 3; } #app > .timeline { grid-row: 4; }
+#app > header { grid-area: header; } #banner { grid-area: banner; } #videoWrap { grid-area: video; }
+#app > .transport { grid-area: transport; } #app > .timeline { grid-area: timeline; } #app > aside { grid-area: side; }
+/* Hochformat-Video: Video links ueber die volle Hoehe, rechts Bedienung, Zeitleiste und Bereiche */
+#app.portrait { grid-template-columns: var(--video-w, 380px) minmax(0,1fr);
+  grid-template-rows: auto auto auto auto minmax(0,1fr);
+  grid-template-areas: "header header" "banner banner" "video transport" "video timeline" "video side"; }
+#app.portrait #videoWrap { border-right: 1px solid var(--border); }
+#app.portrait .transport { border-top: 0; border-bottom: 1px solid var(--border); }
+#app.portrait > aside { border-left: 0; border-top: 1px solid var(--border); overflow: hidden; display: grid;
+  grid-template-columns: minmax(210px,1fr) minmax(0,2fr) minmax(200px,1fr); grid-template-rows: auto minmax(0,1fr);
+  grid-template-areas: "cur labels sug" "cur labels sync"; }
+#app.portrait #curPanel { grid-area: cur; } #app.portrait #sugPanel { grid-area: sug; }
+#app.portrait #labelPanel { grid-area: labels; } #app.portrait #syncPanel { grid-area: sync; }
+#app.portrait > aside .panel { overflow-y: auto; min-height: 0; border-bottom: 0; border-right: 1px solid var(--border); }
+#app.portrait > aside #sugPanel { border-bottom: 1px solid var(--border); border-right: 0; }
+#app.portrait > aside #labelPanel { border-right: 1px solid var(--border); }
+#app.portrait > aside .panel:last-child { border-right: 0; }
 header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--border); }
 header .title { font-weight: 600; }
 header .session { color: var(--muted); }
@@ -59,9 +78,7 @@ header .spacer { flex: 1; }
 #banner { display: flex; align-items: center; gap: 10px; padding: 7px 14px; background: var(--accent-bg); border-bottom: 1px solid var(--border); }
 #banner[hidden] { display: none; }
 #banner .msg { flex: 1; }
-main { display: grid; grid-template-columns: minmax(0,1fr) 340px; grid-template-rows: minmax(0,1fr); min-height: 0; }
-.stage { display: flex; flex-direction: column; min-height: 0; }
-.videoWrap { flex: 1; min-height: 120px; background: #000; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.videoWrap { min-height: 120px; background: #000; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 video { max-width: 100%; max-height: 100%; display: block; }
 #videoMsg { position: absolute; left: 12px; top: 12px; background: rgba(0,0,0,.65); color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 12px; }
 #videoMsg[hidden] { display: none; }
@@ -97,9 +114,18 @@ button.lbl.empty { border-style: dashed; }
 .kv { display: flex; justify-content: space-between; gap: 10px; margin: 3px 0; }
 .kv b { font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .btnrow { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
-.addrow { display: flex; gap: 6px; }
+.addrow { display: flex; gap: 6px; flex-basis: 100%; }
+button.lbl.add { border-style: dashed; color: var(--muted); min-width: 30px; justify-content: center; font-weight: 600; }
 .addrow input { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 7px; padding: 4px 8px; }
 #syncBtn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+#openChip { border-color: #E8962A; color: #b26a00; background: rgba(232,150,42,.12); }
+#openChip.ok { border-color: var(--border); color: #2a8a43; background: rgba(48,179,80,.1); }
+#openChip[hidden] { display: none; }
+.sugnote { margin-top: 8px; padding: 6px 8px; border-radius: 7px; background: rgba(232,150,42,.14); font-size: 12px; }
+.status { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 9px; background: var(--panel2); color: var(--muted); }
+.status.prog { background: rgba(232,150,42,.16); color: #b26a00; } .status.done { background: rgba(48,179,80,.14); color: #2a8a43; }
+#sugPanel select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 7px; padding: 4px 6px; }
+.dlgbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .timeline { background: var(--panel); border-top: 1px solid var(--border); padding: 4px 0 6px; user-select: none; -webkit-user-select: none; }
 #overview, #tl { display: block; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(30,30,32,.94); color: #fff;
@@ -134,18 +160,17 @@ dialog td:first-child { white-space: nowrap; }
     <span class="title">PawGuard Video-Labeler</span>
     <span class="session" id="sessionName"></span>
     <span class="spacer"></span>
+    <button id="openChip" hidden title="Zum nächsten offenen Vorschlag (N)"></button>
     <span id="saveState"></span>
     <button id="openBtn" title="Andere Session laden">Session wechseln</button>
     <button id="helpBtn">Tastenkürzel</button>
     <button id="exportBtn" class="primary" title="labels_video.csv und video_sync.json speichern (⌘S)">Speichern</button>
   </header>
   <div id="banner" hidden><span class="msg"></span><span class="acts"></span></div>
-  <main>
-    <section class="stage">
-      <div class="videoWrap">
-        <video id="video" playsinline muted preload="auto"></video>
-        <div id="videoMsg" hidden></div>
-      </div>
+  <div class="videoWrap" id="videoWrap">
+    <video id="video" playsinline muted preload="auto"></video>
+    <div id="videoMsg" hidden></div>
+  </div>
       <div class="transport">
         <button id="prevB" title="Vorige Grenze (,)">&#8676; Grenze</button>
         <button id="prevF" title="1 Bild zurück (←)">&#9664; Bild</button>
@@ -163,23 +188,34 @@ dialog td:first-child { white-space: nowrap; }
         <span class="sep"></span>
         <span class="seg" id="sensorMode"><button data-m="axes" class="on">Achsen</button><button data-m="mag">Betrag</button></span>
       </div>
-    </section>
-    <aside>
-      <div class="panel cur" id="curPanel"></div>
-      <div class="panel">
-        <h3 id="paletteTitle">Labels</h3>
-        <span class="seg" id="modeSeg"><button data-mode="relabel" class="on">Segment umbenennen</button><button data-mode="from">Ab Playhead neu</button></span>
-        <p class="hint" id="paletteHint">Shift-Klick auf ein Label: ab dem Playhead ein neues Segment.</p>
-        <div id="palette"></div>
-      </div>
-      <div class="panel" id="syncPanel"></div>
-    </aside>
-  </main>
   <section class="timeline" id="timeline">
     <canvas id="overview"></canvas>
     <canvas id="tl"></canvas>
   </section>
+  <aside>
+    <div class="panel cur" id="curPanel"></div>
+    <div class="panel" id="sugPanel"></div>
+    <div class="panel" id="labelPanel">
+      <h3 id="paletteTitle">Labels</h3>
+      <p class="hint" id="paletteHint"></p>
+      <div id="palette"></div>
+    </div>
+    <div class="panel" id="syncPanel"></div>
+  </aside>
 </div>
+
+<dialog id="reviewDlg">
+  <h2 id="reviewTitle">Noch nicht alles geprüft</h2>
+  <p id="reviewMsg"></p>
+  <div class="dlgbtns">
+    <button id="dlgLater" class="primary">Später weitermachen</button>
+    <button id="dlgNext">Zum nächsten Vorschlag</button>
+    <button id="dlgDone">Trotzdem abschließen</button>
+    <button id="dlgDiscard">Ohne Speichern wechseln</button>
+    <button id="dlgCancel">Abbrechen</button>
+  </div>
+  <p class="hint">„Später weitermachen“ speichert deinen Stand als „in Arbeit“. Beim nächsten Öffnen siehst du, was noch offen ist. „Trotzdem abschließen“ verwirft offene Grenzvorschläge und markiert ungeprüfte Kopfbewegungen als unsicher.</p>
+</dialog>
 
 <dialog id="help">
   <h2>Tastenkürzel</h2>
@@ -195,9 +231,12 @@ dialog td:first-child { white-space: nowrap; }
     <tr><td><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></td><td>Zoom rein / raus / ganze Session</td></tr>
     <tr><td><kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd></td><td>Rückgängig / Wiederholen</td></tr>
     <tr><td><kbd>⌘S</kbd></td><td>Speichern</td></tr>
-    <tr><td><kbd>Esc</kbd></td><td>Sync-Punkt abbrechen</td></tr>
+    <tr><td><kbd>N</kbd> <kbd>⇧N</kbd></td><td>Zum nächsten / vorigen offenen Vorschlag</td></tr>
+    <tr><td><kbd>↩</kbd></td><td>Vorschlag übernehmen</td></tr>
+    <tr><td><kbd>X</kbd></td><td>Vorschlag verwerfen</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Auswahl aufheben, Sync-Punkt abbrechen</td></tr>
   </table>
-  <p class="hint">Maus: Klick in die Zeitleiste springt dorthin. Grenzen lassen sich mit der Maus ziehen, sie rasten am Playhead und an Grenzen der anderen Spuren ein (<kbd>⌥</kbd> gedrückt halten: ohne Einrasten). Mit dem Trackpad wischen verschiebt die Ansicht, Zwei-Finger-Zoom zoomt.</p>
+  <p class="hint">Maus: Klick auf ein Fenster wählt es aus, ein Label gilt dann für das ganze ausgewählte Fenster. Shift-Klick auf ein Label beginnt ab dem roten Strich ein neues Fenster. Klick ins Lineal oder in die Sensorkurven springt nur dorthin. Grenzen lassen sich mit der Maus ziehen, sie rasten am Playhead und an Grenzen der anderen Spuren ein (<kbd>⌥</kbd> gedrückt halten: ohne Einrasten). Mit dem Trackpad wischen verschiebt die Ansicht, Zwei-Finger-Zoom zoomt.</p>
   <p style="text-align:right;margin:14px 0 0"><button id="helpClose" class="primary">Schließen</button></p>
 </dialog>
 
@@ -206,12 +245,12 @@ dialog td:first-child { white-space: nowrap; }
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const TOOL = 'PawGuard Video-Labeler 2.0';
-const EXPORT_SCHEMA = 5;   // Format von labels_video.csv: Spuren behavior, head_motion, hunt_phase
+const TOOL = 'PawGuard Video-Labeler 2.2';
+const EXPORT_SCHEMA = 6;   // Format von labels_video.csv: Spuren behavior, head_motion, hunt_phase
 
-// ---------- Label-Schema v5: Titel, Reihenfolge, Gruppen, Farben ----------
+// ---------- Label-Schema v6: Titel, Reihenfolge, Gruppen, Farben ----------
 // Wird mit dem Schema aus session.json zusammengefuehrt. Aeltere Sessions (v4) werden beim Laden umgerechnet.
-const V5_SCHEMA = {
+const BASE_SCHEMA = {
   behavior: {
     unknown: 'Außer Sicht / unklar', lying: 'Liegen', sitting: 'Sitzen', standing: 'Stehen', crouched: 'Kauern',
     walking: 'Laufen', trotting: 'Traben', running: 'Sprinten', jump_up: 'Springen hoch', jump_down: 'Springen runter', climbing: 'Klettern',
@@ -227,7 +266,7 @@ const V5_SCHEMA = {
     groom_rear: 'grooming', grooming: 'grooming', claw_horizontal: 'scratch', claw_vertical: 'scratch', scratch_ear: 'scratch',
     scratch_collar: 'scratch', scratching: 'scratch', toileting: 'toilet', covering: 'toilet', playing: 'social', social: 'social',
     sniffing: 'social', head_rub: 'social', stretching: 'other', rolling: 'other', shaking: 'other', hunting: 'hunt' },
-  head_motion: { turn_left: 'Drehen links', turn_right: 'Drehen rechts', raise: 'Heben', lower: 'Senken' },
+  head_motion: { turn_left: 'Drehen links', turn_right: 'Drehen rechts', raise: 'Heben', lower: 'Senken', head_shake: 'Kopfschütteln', unclear: 'Unklar' },
   hunt_phase: { searching: 'Suchen', fixating: 'Fixieren', chattering: 'Keckern', stalking: 'Anschleichen', crouching: 'Lauern',
     ready: 'Bereit machen', pounce: 'Sprung', leap_up: 'Sprung nach oben', paw_swipe: 'Pfotenschlag', chase: 'Verfolgen',
     catch: 'Packen / Fangen', kill_bite: 'Tötungsbiss', prey_play: 'Spielen mit Beute', prey_carry: 'Beute tragen',
@@ -246,7 +285,7 @@ const ORDER = {
     'eating', 'drinking', 'groom_paw', 'groom_face', 'groom_belly', 'groom_flank', 'groom_tail', 'groom_rear', 'grooming',
     'claw_horizontal', 'claw_vertical', 'scratch_ear', 'scratch_collar', 'scratching', 'toileting', 'covering',
     'playing', 'social', 'sniffing', 'head_rub', 'stretching', 'rolling', 'shaking', 'hunting'],
-  head_motion: ['turn_left', 'turn_right', 'raise', 'lower'],
+  head_motion: ['turn_left', 'turn_right', 'raise', 'lower', 'head_shake', 'unclear'],
   hunt_phase: ['searching', 'fixating', 'chattering', 'stalking', 'crouching', 'ready', 'pounce', 'leap_up', 'paw_swipe',
     'chase', 'catch', 'kill_bite', 'prey_play', 'prey_carry', 'prey_eat', 'abort'],
 };
@@ -258,7 +297,7 @@ const GROUP_COLORS = { general: '#8E8E93', rest: '#0A84FF', posture: '#0A84FF', 
   grooming: '#F2306A', head: '#32ADE6', scratch: '#FF9500', toilet: '#00A9A2', social: '#5856D6', other: '#2A9DB8', custom: '#1FB3C8', hunt: '#FF3B30',
   preparation: '#E8962A', attack: '#FF5A36', after_catch: '#A8743A' };
 const POSTURE_COLORS = { lying: '#5E5CE6', sitting: '#0A84FF', standing: '#3B9BE0', crouched: '#2A7FB8' };
-const HEAD_COLORS = { turn_left: '#32ADE6', turn_right: '#0068C0', raise: '#D69E00', lower: '#A0661A' };
+const HEAD_COLORS = { turn_left: '#32ADE6', turn_right: '#0068C0', raise: '#D69E00', lower: '#A0661A', head_shake: '#8E5BC7', unclear: '#8E8E93' };
 const V4_HEAD_POS = { neutral: [0, 0], head_turn_left: [-1, 0], head_turn_right: [1, 0], head_up: [0, 1], head_down: [0, -1] };
 const CUSTOM_KEY = 'pg-video-labeler:custom-labels';
 const AXIS_COLORS = ['#FF453A', '#28B04C', '#0A84FF'];
@@ -272,11 +311,16 @@ const L = { gutter: 112, ruler: 22, trackH: 30, trackGap: 2, sensorH: 84, sensor
 // ---------- Zustand ----------
 const S = {
   loaded: false, meta: {}, schema: {}, sessionId: '', duration: 0, imu: null, events: [],
-  original: {}, passthrough: [], levels: [], tracks: {}, active: 'behavior', migrated: false, eventHint: false,
+  original: {}, passthrough: [], levels: [], tracks: {}, active: 'behavior', migrated: false, eventHint: false, adding: null,
   playhead: 0, viewT0: 0, windowMs: 10000, rate: 1,
   hasVideo: false, videoDur: 0, videoURL: null, videoName: '', videoStartMs: 0, offsetMs: 0,
   playing: false, lastTick: 0, history: [], future: [], unsaved: false, savedOnce: false,
-  mode: 'relabel', sensorMode: 'axes', syncPick: null, drag: null, hoverX: null, dirty: true, curKey: '', v: null,
+  sensorMode: 'axes', syncPick: null, drag: null, hoverX: null, dirty: true, curKey: '', v: null,
+  sel: null,            // ausgewaehltes Fenster { level, t } (t liegt im Fenster)
+  bounds: [],           // Grenzvorschlaege { t, st: 'open' | 'done' | 'x' }
+  focus: null,          // zuletzt mit N angesprungener Vorschlag
+  reviewStatus: null,   // 'in_progress' | 'done'
+  sens: 'mid',          // Empfindlichkeit der Grenzvorschlaege
 };
 window.PGVL = S; // fuer Tests und Fehlersuche in der Konsole
 
@@ -340,15 +384,19 @@ function colorOf(level, label) {
   if (level === 'hunt_phase') return GROUP_COLORS[g] || '#FF9500';
   return GROUP_COLORS[g] || hashColor(label);
 }
-function buildSchema(sessionSchema, extraCustom) {
+const GROUP_MAP = { behavior: 'behavior_group', hunt_phase: 'hunt_phase_stage' };   // Spur -> Schema-Eintrag mit den Kategorien
+function buildSchema(sessionSchema, custom) {
   const sc = {};
-  for (const [k, v] of Object.entries(V5_SCHEMA)) sc[k] = { ...v };
+  for (const [k, v] of Object.entries(BASE_SCHEMA)) sc[k] = { ...v };
   for (const [k, v] of Object.entries(sessionSchema || {})) if (v && typeof v === 'object') sc[k] = { ...(sc[k] || {}), ...v };
-  for (const [key, title] of Object.entries(extraCustom || {})) {
-    if (!sc.behavior[key]) sc.behavior[key] = title;
-    sc.behavior_group[key] = 'custom';
-  }
+  for (const [level, labels] of Object.entries(custom || {})) for (const [key, d] of Object.entries(labels || {})) registerCustom(sc, level, key, d.title, d.group);
   return sc;
+}
+function registerCustom(sc, level, key, title, group) {
+  if (!sc[level]) sc[level] = {};
+  if (!sc[level][key]) sc[level][key] = title;
+  const gm = GROUP_MAP[level];
+  if (gm) { if (!sc[gm]) sc[gm] = {}; if (!sc[gm][key]) sc[gm][key] = group || 'custom'; }
 }
 
 // ---------- Eigene Labels ----------
@@ -357,21 +405,224 @@ function customKey(title) {
   const slug = folded.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   return 'custom_' + (slug || 'label');
 }
-function loadStoredCustom() { try { return JSON.parse(localStorage.getItem(CUSTOM_KEY) || '{}') || {}; } catch (e) { return {}; } }
+// Eigene Labels: { spur: { key: { title, group } } }. Die aeltere Form { key: title } gilt als Verhalten.
+function normalizeCustom(raw) {
+  const out = { behavior: {}, head_motion: {}, hunt_phase: {} };
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === 'string') out.behavior[k] = { title: v, group: 'custom' };
+    else if (v && typeof v === 'object' && !('title' in v)) {
+      out[k] = out[k] || {};
+      for (const [key, d] of Object.entries(v)) out[k][key] = typeof d === 'string' ? { title: d, group: null } : { title: d.title, group: d.group ?? null };
+    }
+  }
+  return out;
+}
+function mergeCustom(...maps) {
+  const out = { behavior: {}, head_motion: {}, hunt_phase: {} };
+  for (const m of maps) for (const [lvl, labels] of Object.entries(m || {})) out[lvl] = { ...(out[lvl] || {}), ...labels };
+  return out;
+}
+function loadStoredCustom() { try { return normalizeCustom(JSON.parse(localStorage.getItem(CUSTOM_KEY) || '{}')); } catch (e) { return normalizeCustom({}); } }
 function storeCustom(map) { try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(map)); } catch (e) { /* egal */ } }
-function addCustomLabel(raw) {
+function addCustomLabel(level, raw, group) {
   const title = String(raw || '').trim();
   if (!title) return null;
   const key = customKey(title);
-  if (!S.schema.behavior[key]) S.schema.behavior[key] = title;
-  S.schema.behavior_group[key] = 'custom';
-  const stored = loadStoredCustom(); stored[key] = S.schema.behavior[key]; storeCustom(stored);
+  registerCustom(S.schema, level, key, title, group);
+  const gm = GROUP_MAP[level];
+  const stored = loadStoredCustom();
+  stored[level] = stored[level] || {};
+  stored[level][key] = { title: S.schema[level][key], group: gm ? S.schema[gm][key] : null };
+  storeCustom(stored);
   return key;
 }
 function usedCustomLabels() {
   const out = {};
-  for (const g of S.tracks.behavior || []) if (g.label && g.label.startsWith('custom_')) out[g.label] = titleOf('behavior', g.label);
+  for (const lvl of S.levels) for (const g of S.tracks[lvl] || []) {
+    if (!g.label || !g.label.startsWith('custom_')) continue;
+    (out[lvl] = out[lvl] || {})[g.label] = { title: titleOf(lvl, g.label), group: groupOf(lvl, g.label) || null };
+  }
   return out;
+}
+
+// ---------- Automatische Vorschlaege ----------
+// Grenzvorschlaege: Stellen, an denen sich Bewegungsstaerke oder Lage des Halsbands deutlich aendern.
+// Kopfbewegungen: kurze Drehungen, waehrend der Koerper davor und danach ruhig ist.
+const SENS = { low: { label: 'niedrig', thr: 1.9 }, mid: { label: 'mittel', thr: 1.5 }, high: { label: 'hoch', thr: 1.2 } };
+function prefix(arr, n) { const p = new Float64Array(n + 1); for (let i = 0; i < n; i++) p[i + 1] = p[i] + arr[i]; return p; }
+function computeBoundSuggestions(thr) {
+  const { n, t, am, gm, r } = S.imu;
+  if (n < 200) return [];
+  const sq = new Float64Array(n); for (let i = 0; i < n; i++) sq[i] = am[i] * am[i];
+  const Pa = prefix(am, n), Pa2 = prefix(sq, n), Pg = prefix(gm, n), Px = prefix(r[0], n), Py = prefix(r[1], n), Pz = prefix(r[2], n);
+  const step = 100, T0 = t[0], m = Math.floor((t[n - 1] - T0) / step);
+  const eA = new Float64Array(m), eG = new Float64Array(m), vx = new Float64Array(m), vy = new Float64Array(m), vz = new Float64Array(m);
+  let lo = 0, hi = 0;
+  for (let k = 0; k < m; k++) {
+    const c = T0 + k * step;
+    while (lo < n && t[lo] < c - 250) lo++;
+    while (hi < n && t[hi] < c + 250) hi++;
+    const cnt = Math.max(1, hi - lo), mean = (Pa[hi] - Pa[lo]) / cnt;
+    eA[k] = Math.log(0.05 + Math.sqrt(Math.max(0, (Pa2[hi] - Pa2[lo]) / cnt - mean * mean)));
+    eG[k] = Math.log(0.05 + (Pg[hi] - Pg[lo]) / cnt);
+    const x = (Px[hi] - Px[lo]) / cnt, y = (Py[hi] - Py[lo]) / cnt, z = (Pz[hi] - Pz[lo]) / cnt, l = Math.hypot(x, y, z) || 1;
+    vx[k] = x / l; vy[k] = y / l; vz[k] = z / l;
+  }
+  const QA = prefix(eA, m), QG = prefix(eG, m), QX = prefix(vx, m), QY = prefix(vy, m), QZ = prefix(vz, m);
+  const half = 15, score = new Float64Array(m);
+  const avg = (Q, a, b) => (Q[b] - Q[a]) / (b - a);
+  for (let k = half; k < m - half; k++) {
+    const d1 = Math.abs(avg(QA, k - half, k) - avg(QA, k, k + half));
+    const d2 = Math.abs(avg(QG, k - half, k) - avg(QG, k, k + half));
+    const ax = avg(QX, k - half, k), ay = avg(QY, k - half, k), az = avg(QZ, k - half, k);
+    const bx = avg(QX, k, k + half), by = avg(QY, k, k + half), bz = avg(QZ, k, k + half);
+    const cos = (ax * bx + ay * by + az * bz) / ((Math.hypot(ax, ay, az) * Math.hypot(bx, by, bz)) || 1);
+    const ang = Math.acos(clamp(cos, -1, 1)) * 180 / Math.PI;
+    score[k] = Math.max(d1 / 1.2, d2 / 1.2, ang / 25);
+  }
+  const order = [...score.keys()].filter(k => score[k] >= thr).sort((a, b) => score[b] - score[a]), picked = [];
+  for (const k of order) if (picked.every(p => Math.abs(p - k) >= 20)) picked.push(k);
+  return picked.map(k => T0 + k * step).sort((a, b) => a - b);
+}
+function computeHeadSuggestions() {
+  const { n, t, am, gm } = S.imu;
+  if (n < 200) return [];
+  const Pg = prefix(gm, n), Pa = prefix(am, n), sq = new Float64Array(n);
+  for (let i = 0; i < n; i++) sq[i] = am[i] * am[i];
+  const Pa2 = prefix(sq, n);
+  const sm = new Float64Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.max(0, i - 2), b = Math.min(n, i + 3); sm[i] = (Pg[b] - Pg[a]) / (b - a); }
+  const idx = T => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (t[m] < T) lo = m + 1; else hi = m; } return lo; };
+  const calm = (A, B) => {
+    const a = idx(A), b = idx(B); if (b - a < 10) return false;
+    const c = b - a, mean = (Pa[b] - Pa[a]) / c, sd = Math.sqrt(Math.max(0, (Pa2[b] - Pa2[a]) / c - mean * mean));
+    return (Pg[b] - Pg[a]) / c < 0.35 && sd < 0.6;
+  };
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    if (sm[i] <= 1.0) continue;
+    let a = i, b = i;
+    while (a > 0 && sm[a - 1] > 0.5) a--;
+    while (b < n - 1 && sm[b + 1] > 0.5) b++;
+    const s = t[a], e = t[b];
+    if (e - s >= 150 && e - s <= 1500 && calm(s - 1500, s - 200) && calm(e + 200, e + 1500)) {
+      const last = out[out.length - 1];
+      if (last && s - last[1] < 300) last[1] = e; else out.push([s, e]);
+    }
+    i = b;
+  }
+  return out;
+}
+// Traegt Vorschlaege ein: offene Grenzvorschlaege werden ersetzt, Kopfbewegungen nur in leere Stellen
+function applySuggestions(withHeads) {
+  const thr = SENS[S.sens].thr;
+  const done = S.bounds.filter(b => b.st !== 'open');
+  const fresh = computeBoundSuggestions(thr).filter(t => done.every(b => Math.abs(b.t - t) > 1500)).map(t => ({ t, st: 'open' }));
+  S.bounds = done.concat(fresh).sort((a, b) => a.t - b.t);
+  let added = 0;
+  if (withHeads && S.tracks.head_motion) {
+    let a = S.tracks.head_motion;
+    for (const [s, e] of computeHeadSuggestions()) {
+      const i = idxAt(a, s), j = idxAt(a, e - 1);
+      if (i !== j || a[i].label != null) continue;   // nur in eine Luecke
+      const g = a[i], parts = [];
+      if (s - g.s >= MIN_MS) parts.push({ ...g, e: s });
+      parts.push({ s: s - g.s >= MIN_MS ? s : g.s, e: g.e - e >= MIN_MS ? e : g.e, label: 'unclear', unsure: false, huntId: null, sug: true });
+      if (g.e - e >= MIN_MS) parts.push({ ...g, s: e });
+      a.splice(i, 1, ...parts); added++;
+    }
+    S.tracks.head_motion = mergeSame(a);
+  }
+  return { bounds: fresh.length, heads: added };
+}
+function resolveBoundsNearEdges() {
+  const a = S.tracks.behavior; if (!a) return;
+  for (const b of S.bounds) {
+    if (b.st !== 'open') continue;
+    const j = idxAt(a, b.t);
+    if (Math.abs(a[j].s - b.t) <= 120 && j > 0 || j + 1 < a.length && Math.abs(a[j + 1].s - b.t) <= 120) b.st = 'done';
+  }
+}
+function openItems() {
+  const items = S.bounds.filter(b => b.st === 'open').map(b => ({ type: 'bound', t: b.t, ref: b }));
+  for (const g of S.tracks.head_motion || []) if (g.sug) items.push({ type: 'head', t: g.s, ref: g });
+  return items.sort((a, b) => a.t - b.t);
+}
+function openCounts() {
+  const items = openItems();
+  return { total: items.length, bounds: items.filter(x => x.type === 'bound').length, heads: items.filter(x => x.type === 'head').length };
+}
+function gotoItem(it) {
+  pausePlayback();
+  S.focus = it;
+  if (it.type === 'bound') { setActive('behavior'); clearSelection(); seek(it.t, { ensure: true }); }
+  else { setActive('head_motion'); seek(it.t, { ensure: true }); select('head_motion', (it.ref.s + it.ref.e) / 2); }
+  renderSug();
+}
+function nextItem(dir = 1) {
+  const items = openItems();
+  if (!items.length) { toast('Keine offenen Vorschläge mehr'); return; }
+  const T = S.playhead;
+  let it = dir > 0 ? items.find(x => x.t > T + 30) : [...items].reverse().find(x => x.t < T - 30);
+  if (!it) it = dir > 0 ? items[0] : items[items.length - 1];
+  gotoItem(it);
+}
+// Vorschlag am Playhead (oder zuletzt angesprungen)
+function currentItem() {
+  const T = S.playhead;
+  const b = S.bounds.find(x => x.st === 'open' && Math.abs(x.t - T) <= 60);
+  if (b) return { type: 'bound', t: b.t, ref: b };
+  const hm = S.tracks.head_motion;
+  if (hm) {
+    const i = S.sel && S.sel.level === 'head_motion' ? idxAt(hm, S.sel.t) : idxAt(hm, T);
+    if (hm[i] && hm[i].sug) return { type: 'head', t: hm[i].s, ref: hm[i] };
+  }
+  return null;
+}
+function acceptItem() {
+  const it = currentItem();
+  if (!it) { toast('Am roten Strich liegt kein Vorschlag. Mit N springst du zum nächsten.'); return; }
+  pushHistory();
+  if (it.type === 'head') {
+    delete it.ref.sug;
+    S.tracks.head_motion = mergeSame(S.tracks.head_motion);
+    afterChange(); toast('Kopfbewegung übernommen'); nextItem(1); return;
+  }
+  const a = S.tracks.behavior, t = it.ref.t;
+  let best = -1, bd = Infinity;
+  for (let j = 1; j < a.length; j++) { const d = Math.abs(a[j].s - t); if (d < bd) { bd = d; best = j; } }
+  it.ref.st = 'done';
+  if (best > 0 && bd <= 2000) {
+    const nT = clamp(t, a[best - 1].s + MIN_MS, a[best].e - MIN_MS);
+    a[best - 1].e = nT; a[best].s = nT;
+    afterChange(); toast('Grenze verschoben'); nextItem(1);
+  } else {
+    const i = idxAt(a, t), g = a[i];
+    if (t - g.s < MIN_MS || g.e - t < MIN_MS) { afterChange(); nextItem(1); return; }
+    a.splice(i, 1, { ...g, e: t }, { ...g, s: t });
+    select('behavior', t + 1);
+    afterChange();
+    toast('Neue Grenze gesetzt. Das neue Fenster ist ausgewählt: Klick jetzt das passende Label.', 6000);
+  }
+}
+function dismissItem() {
+  const it = currentItem();
+  if (!it) { toast('Am roten Strich liegt kein Vorschlag. Mit N springst du zum nächsten.'); return; }
+  pushHistory();
+  if (it.type === 'bound') it.ref.st = 'x';
+  else {
+    const a = S.tracks.head_motion, i = a.indexOf(it.ref);
+    a[i] = { s: it.ref.s, e: it.ref.e, label: null, unsure: false, huntId: null };
+    S.tracks.head_motion = mergeSame(a); clearSelection();
+  }
+  afterChange(); nextItem(1);
+}
+function recomputeSuggestions() {
+  pushHistory();
+  const r = applySuggestions(true);
+  afterChange();
+  toast(`Neu berechnet: ${r.bounds} Grenzvorschläge, ${r.heads} neue Kopfbewegungen.`);
 }
 
 // ---------- Umrechnung von Schema v4 ----------
@@ -426,7 +677,7 @@ function orderedKeys(level) {
 }
 
 // ---------- Segmente ----------
-const sameSeg = (a, b) => a.label === b.label && !!a.unsure === !!b.unsure && (a.huntId ?? null) === (b.huntId ?? null);
+const sameSeg = (a, b) => a.label === b.label && !!a.unsure === !!b.unsure && (a.huntId ?? null) === (b.huntId ?? null) && !!a.sug === !!b.sug;
 function mergeSame(arr) {
   const out = [];
   for (const g of arr) {
@@ -443,7 +694,7 @@ function normalize(segs, dur) {
     const s = Math.max(g.s, t), e = Math.min(g.e, dur);
     if (e <= s) continue;
     if (s > t) out.push({ s: t, e: s, label: null, unsure: false, huntId: null });
-    out.push({ s, e, label: g.label, unsure: !!g.unsure, huntId: g.huntId ?? null });
+    out.push({ s, e, label: g.label, unsure: !!g.unsure, huntId: g.huntId ?? null, ...(g.sug ? { sug: true } : {}) });
     t = e;
   }
   if (t < dur) out.push({ s: t, e: dur, label: null, unsure: false, huntId: null });
@@ -489,19 +740,20 @@ function parseIMU(text) {
   const lines = text.split(/\r?\n/), head = lines[0].split(','), ix = n => head.indexOf(n);
   const pre = ix('lin_ax') >= 0 ? 'lin_a' : 'a';
   const cols = [ix('t_ms'), ix(pre + 'x'), ix(pre + 'y'), ix(pre + 'z'), ix('gx'), ix('gy'), ix('gz')];
+  const rc = ['ax', 'ay', 'az'].map(ix);
   if (cols[0] < 0) throw new Error('imu.csv ohne Spalte t_ms');
   const N = lines.length; const t = new Float64Array(N);
-  const a = [0, 1, 2].map(() => new Float32Array(N)), g = [0, 1, 2].map(() => new Float32Array(N));
+  const a = [0, 1, 2].map(() => new Float32Array(N)), g = [0, 1, 2].map(() => new Float32Array(N)), r = [0, 1, 2].map(() => new Float32Array(N));
   let n = 0;
   for (let i = 1; i < lines.length; i++) {
     const l = lines[i]; if (!l) continue;
     const p = l.split(','); t[n] = +p[cols[0]];
-    for (let k = 0; k < 3; k++) { a[k][n] = +p[cols[1 + k]] || 0; g[k][n] = +p[cols[4 + k]] || 0; }
+    for (let k = 0; k < 3; k++) { a[k][n] = +p[cols[1 + k]] || 0; g[k][n] = +p[cols[4 + k]] || 0; r[k][n] = rc[k] >= 0 ? (+p[rc[k]] || 0) : a[k][n]; }
     n++;
   }
   const am = new Float32Array(n), gm = new Float32Array(n);
   for (let i = 0; i < n; i++) { am[i] = Math.hypot(a[0][i], a[1][i], a[2][i]); gm[i] = Math.hypot(g[0][i], g[1][i], g[2][i]); }
-  return { n, t: t.subarray(0, n), a: a.map(x => x.subarray(0, n)), g: g.map(x => x.subarray(0, n)), am, gm };
+  return { n, t: t.subarray(0, n), a: a.map(x => x.subarray(0, n)), g: g.map(x => x.subarray(0, n)), r: r.map(x => x.subarray(0, n)), am, gm };
 }
 
 async function filesFromDrop(dt) {
@@ -545,13 +797,13 @@ async function loadFiles(list) {
     const workRaw = resumed ? parseLabels(await files['labels_video.csv'].text()) : origRaw;
     const imu = parseIMU(await files['imu.csv'].text());
     const events = files['events.csv'] ? parseEvents(await files['events.csv'].text()) : [];
-    let offset = 0, syncCustom = {};
+    let offset = 0, syncCustom = normalizeCustom({}), syncJson = null;
     if (files['video_sync.json']) {
-      try { const j = JSON.parse(await files['video_sync.json'].text()); offset = +j.video_offset_ms || 0; syncCustom = j.custom_labels || {}; } catch (e) { /* ignorieren */ }
+      try { syncJson = JSON.parse(await files['video_sync.json'].text()); offset = +syncJson.video_offset_ms || 0; syncCustom = normalizeCustom(syncJson.custom_labels || {}); } catch (e) { /* ignorieren */ }
     }
 
     S.meta = session.meta || {};
-    S.schema = buildSchema(session.label_schema, { ...loadStoredCustom(), ...syncCustom });
+    S.schema = buildSchema(session.label_schema, mergeCustom(loadStoredCustom(), syncCustom));
     S.sessionId = S.meta.session_id || 'session';
     S.imu = imu; S.events = events;
     let dur = (S.meta.end_unix_ms && S.meta.start_unix_ms) ? S.meta.end_unix_ms - S.meta.start_unix_ms : 0;
@@ -574,6 +826,20 @@ async function loadFiles(list) {
     S.videoStartMs = S.meta.video_start_ms != null ? +S.meta.video_start_ms : (vsEvent ? vsEvent.t : 0);
     S.offsetMs = offset;
     S.history = []; S.future = []; S.unsaved = false; S.savedOnce = resumed; S.syncPick = null; S.drag = null;
+    S.sel = null; S.focus = null; S.bounds = []; S.reviewStatus = null;
+    if (syncJson && SENS[syncJson.suggestion_sensitivity]) S.sens = syncJson.suggestion_sensitivity;
+    let sugInfo = null;
+    if (resumed && syncJson && syncJson.review_status) {
+      // Gespeicherter Stand: offene Vorschlaege wiederherstellen
+      S.reviewStatus = syncJson.review_status;
+      const pend = syncJson.pending || {};
+      S.bounds = (pend.boundaries || []).map(t => ({ t: +t, st: 'open' }));
+      const hm = S.tracks.head_motion;
+      if (hm) for (const [ps, pe] of pend.head_motion || []) for (const g of hm) if (g.label && Math.abs(g.s - ps) < 2 && Math.abs(g.e - pe) < 2) g.sug = true;
+    } else if (!resumed) {
+      sugInfo = applySuggestions(true);
+      resolveBoundsNearEdges();
+    }
 
     if (S.videoURL) URL.revokeObjectURL(S.videoURL);
     S.videoDur = 0;
@@ -596,14 +862,22 @@ async function loadFiles(list) {
         ['Entwurf wiederherstellen', () => { restoreDraft(draft); hideBanner(); toast('Entwurf wiederhergestellt'); }],
         ['Verwerfen', () => { clearDraft(); hideBanner(); }],
       ]);
+    } else if (S.reviewStatus === 'in_progress') {
+      const c = openCounts();
+      showBanner(`Diese Session ist noch nicht fertig geprüft: ${c.total} offene Vorschläge.`, [['Zum ersten offenen', () => { hideBanner(); S.playhead = -1; nextItem(1); }], ['OK', hideBanner]]);
     } else if (S.migrated) {
       showBanner('Diese Session hat noch das alte Schema v4 und wurde umgerechnet: Haltung und Aktivität sind jetzt die Spur „Verhalten“. Aus den Kopf-Labels wurden kurze Kopfbewegungen, als unsicher markiert. Prüf sie am Video.' +
-        (resumed ? ' Deine gespeicherte Fassung (labels_video.csv) wurde übernommen.' : ''), [['OK', hideBanner]]);
+        (resumed ? ' Deine gespeicherte Fassung (labels_video.csv) wurde übernommen.' : '') +
+        (sugInfo ? ` Vorarbeit erledigt: ${sugInfo.bounds} Grenzvorschläge und ${sugInfo.heads} mögliche Kopfbewegungen, mit N springst du hin.` : ''),
+        sugInfo ? [['Zum ersten Vorschlag', () => { hideBanner(); S.playhead = -1; nextItem(1); }], ['OK', hideBanner]] : [['OK', hideBanner]]);
     } else if (resumed) {
       showBanner('labels_video.csv geladen: Du arbeitest an deiner gespeicherten Fassung weiter.', [['OK', hideBanner]]);
     } else if (!S.hasVideo) {
       showBanner('Kein Video im Ordner gefunden. Du kannst trotzdem labeln, aber ohne Bild.', [['OK', hideBanner]]);
+    } else if (sugInfo) {
+      showBanner(`Vorarbeit erledigt: ${sugInfo.bounds} Grenzvorschläge und ${sugInfo.heads} mögliche Kopfbewegungen. Mit N springst du von Vorschlag zu Vorschlag, mit ↩ übernimmst du, mit X verwirfst du.`, [['Zum ersten Vorschlag', () => { hideBanner(); S.playhead = -1; nextItem(1); }], ['OK', hideBanner]]);
     } else hideBanner();
+    renderSug();
   } catch (err) {
     console.error(err);
     startError('Die Dateien konnten nicht gelesen werden: ' + err.message);
@@ -613,7 +887,7 @@ async function loadFiles(list) {
 // ---------- Entwurf im Browser ----------
 const draftKey = () => 'pg-video-labeler:' + S.sessionId;
 function saveDraft() {
-  try { localStorage.setItem(draftKey(), JSON.stringify({ v: 1, updatedAt: Date.now(), exported: !S.unsaved, tracks: S.tracks, offsetMs: S.offsetMs })); } catch (e) { /* Speicher nicht verfuegbar */ }
+  try { localStorage.setItem(draftKey(), JSON.stringify({ v: 2, updatedAt: Date.now(), exported: !S.unsaved, tracks: S.tracks, offsetMs: S.offsetMs, bounds: S.bounds })); } catch (e) { /* Speicher nicht verfuegbar */ }
 }
 function loadDraft() { try { const r = localStorage.getItem(draftKey()); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
 function clearDraft() { try { localStorage.removeItem(draftKey()); } catch (e) { /* egal */ } }
@@ -622,6 +896,7 @@ function restoreDraft(d) {
   const tracks = migrateV4(d.tracks, S.duration).by;   // Entwuerfe aus dem alten Labeler (v4) umrechnen
   for (const l of S.levels) if (Array.isArray(tracks[l])) S.tracks[l] = normalize(tracks[l], S.duration);
   S.offsetMs = +d.offsetMs || 0;
+  if (Array.isArray(d.bounds)) S.bounds = d.bounds;
   afterChange();
 }
 
@@ -684,6 +959,7 @@ function updateVideoMsg() {
 }
 videoEl.addEventListener('loadedmetadata', () => {
   S.videoDur = videoEl.duration || 0;
+  resize();
   seek(S.playhead); renderSync(); updateVideoMsg();
 });
 videoEl.addEventListener('error', () => {
@@ -694,23 +970,33 @@ videoEl.addEventListener('play', updatePlayBtn);
 videoEl.addEventListener('pause', () => { if (!S.drag) S.playhead = clamp(tFromVideo(videoEl.currentTime), 0, S.duration); updatePlayBtn(); S.dirty = true; });
 
 // ---------- Bearbeiten ----------
-function snapshot() { return { tracks: structuredClone(S.tracks), offsetMs: S.offsetMs }; }
+function snapshot() { return { tracks: structuredClone(S.tracks), offsetMs: S.offsetMs, bounds: structuredClone(S.bounds) }; }
 function pushHistory() { S.history.push(snapshot()); if (S.history.length > 400) S.history.shift(); S.future = []; }
 function restore(sn) {
   const keepFrame = S.hasVideo && S.videoDur ? videoEl.currentTime : null;
-  S.tracks = sn.tracks; S.offsetMs = sn.offsetMs;
+  S.tracks = sn.tracks; S.offsetMs = sn.offsetMs; if (sn.bounds) S.bounds = sn.bounds;
   if (keepFrame != null) S.playhead = clamp(tFromVideo(keepFrame), 0, S.duration);
   afterChange();
 }
 function undo() { if (!S.history.length) { toast('Nichts zum Rückgängigmachen'); return; } S.future.push(snapshot()); restore(S.history.pop()); }
 function redo() { if (!S.future.length) { toast('Nichts zum Wiederholen'); return; } S.history.push(snapshot()); restore(S.future.pop()); }
 function afterChange() {
-  S.unsaved = true; saveDraft(); updateSaveState(); S.curKey = ''; renderSync(); S.dirty = true;
+  resolveBoundsNearEdges();
+  S.unsaved = true; saveDraft(); updateSaveState(); S.curKey = ''; renderSync(); renderSug(); S.dirty = true;
 }
 function setActive(level) {
   if (!S.levels.includes(level) || level === S.active) return;
-  S.active = level; S.curKey = ''; renderPalette(); S.dirty = true;
+  if (S.sel && S.sel.level !== level) S.sel = null;
+  S.active = level; S.curKey = ''; S.adding = null; renderPalette(); S.dirty = true;
 }
+// Ziel fuer Label-Klick, U und Loeschen: das ausgewaehlte Fenster, sonst das Fenster am Playhead
+function targetIndex(level = S.active) {
+  const a = S.tracks[level];
+  if (S.sel && S.sel.level === level) return idxAt(a, S.sel.t);
+  return idxAt(a, S.playhead);
+}
+function select(level, T) { S.sel = { level, t: T }; S.curKey = ''; S.dirty = true; }
+function clearSelection() { if (!S.sel) return false; S.sel = null; S.curKey = ''; S.dirty = true; return true; }
 // Eine Jagdphase, die in eine leere Stelle gesetzt wird, endet automatisch mit der Jagd- bzw. Spielsequenz
 function clipToSequence(lvl, j) {
   if (lvl !== 'hunt_phase') return;
@@ -727,7 +1013,8 @@ function clipToSequence(lvl, j) {
 }
 // Kopfbewegung: In einer leeren Stelle entsteht am Playhead ein kurzes Ereignis (EVENT_MS lang)
 function insertEvent(label) {
-  const lvl = S.active, a = S.tracks[lvl], i = curIndex(), g = a[i], T = S.playhead;
+  const lvl = S.active, a = S.tracks[lvl], i = targetIndex(), g = a[i];
+  const T = (S.playhead >= g.s && S.playhead < g.e) ? S.playhead : (S.sel ? S.sel.t : S.playhead);
   pushHistory();
   const s0 = T - g.s < MIN_MS ? g.s : T;
   let e0 = Math.min(g.e, s0 + EVENT_MS); if (g.e - e0 < MIN_MS) e0 = g.e;
@@ -737,17 +1024,18 @@ function insertEvent(label) {
   if (e0 < g.e) parts.push({ ...g, s: e0 });
   a.splice(i, 1, ...parts);
   S.tracks[lvl] = mergeSame(a);
+  clearSelection();
   afterChange();
   if (!S.eventHint) { S.eventHint = true; toast('Kopfbewegung eingefügt (0,5 s). Das Ende ziehst du mit der Maus oder setzt es mit B.', 6000); }
 }
 function relabel(label) {
-  const lvl = S.active, a = S.tracks[lvl], i = curIndex();
+  const lvl = S.active, a = S.tracks[lvl], i = targetIndex();
   if (label == null && GAPFREE.has(lvl)) return;
-  if (a[i].label === label) return;
+  if (a[i].label === label && !a[i].sug) return;
   if (EVENT_LEVELS.has(lvl) && a[i].label == null && label != null) { insertEvent(label); return; }
   pushHistory();
   const wasEmpty = a[i].label == null;
-  a[i].label = label; a[i].huntId = null;
+  a[i].label = label; a[i].huntId = null; delete a[i].sug;   // Umbenennen gilt als geprueft
   if (label == null) a[i].unsure = false;
   else if (wasEmpty) clipToSequence(lvl, i);
   S.tracks[lvl] = mergeSame(a);
@@ -799,18 +1087,19 @@ function jumpBoundary(dir) {
   if (dir > 0) { for (let j = 1; j < a.length; j++) if (a[j].s > T + 1) { target = a[j].s; break; } }
   else { for (let j = a.length - 1; j >= 1; j--) if (a[j].s < T - 1) { target = a[j].s; break; } }
   if (target == null) { toast(dir > 0 ? 'Keine weitere Grenze' : 'Keine vorige Grenze'); return; }
-  pausePlayback(); seek(target, { ensure: true });
+  clearSelection(); pausePlayback(); seek(target, { ensure: true });
 }
 function deleteCurrent() {
-  const lvl = S.active, a = S.tracks[lvl], i = curIndex();
+  const lvl = S.active, a = S.tracks[lvl], i = targetIndex();
   if (a.length < 2) return;
   pushHistory();
-  if (i > 0) { a[i - 1].e = a[i].e; a.splice(i, 1); } else { a[1].s = a[0].s; a.splice(0, 1); }
+  if (!GAPFREE.has(lvl)) { a[i] = { s: a[i].s, e: a[i].e, label: null, unsure: false, huntId: null }; }   // Ereignis-Spuren: Luecke statt Nachbar
+  else if (i > 0) { a[i - 1].e = a[i].e; a.splice(i, 1); } else { a[1].s = a[0].s; a.splice(0, 1); }
   S.tracks[lvl] = mergeSame(a);
   afterChange();
 }
 function toggleUnsure() {
-  const lvl = S.active, a = S.tracks[lvl], i = curIndex();
+  const lvl = S.active, a = S.tracks[lvl], i = targetIndex();
   if (a[i].label == null) return;
   pushHistory(); a[i].unsure = !a[i].unsure; S.tracks[lvl] = mergeSame(a); afterChange();
 }
@@ -884,6 +1173,12 @@ function buildExport() {
     video_offset_ms: Math.round(S.offsetMs),
     video_start_ms_effective: Math.round(vStart()),
     reviewed_at: new Date().toISOString(),
+    review_status: S.reviewStatus || 'done',
+    pending: {
+      boundaries: S.bounds.filter(b => b.st === 'open').map(b => Math.round(b.t)),
+      head_motion: (S.tracks.head_motion || []).filter(g => g.sug).map(g => [Math.round(g.s), Math.round(g.e)]),
+    },
+    suggestion_sensitivity: S.sens,
     tool: TOOL,
   };
   return { csv, json: JSON.stringify(sync, null, 2) + '\n', warn };
@@ -893,13 +1188,20 @@ function download(name, text, type) {
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
 }
-function exportFiles() {
+function exportFiles(status = 'done') {
   if (!S.loaded) return;
+  if (status === 'done') {
+    // Abschliessen: offene Grenzvorschlaege verwerfen, ungepruefte Kopfbewegungen als unsicher behalten
+    for (const b of S.bounds) if (b.st === 'open') b.st = 'x';
+    for (const g of S.tracks.head_motion || []) if (g.sug) { delete g.sug; g.unsure = true; }
+    if (S.tracks.head_motion) S.tracks.head_motion = mergeSame(S.tracks.head_motion);
+  }
+  S.reviewStatus = status;
   const { csv, json, warn } = buildExport();
   download(S.sessionId + '_labels_video.csv', csv, 'text/csv');
   setTimeout(() => download(S.sessionId + '_video_sync.json', json, 'application/json'), 400);
-  S.unsaved = false; S.savedOnce = true; saveDraft(); updateSaveState();
-  let msg = 'Gespeichert im Download-Ordner. Leg beide Dateien in den Session-Ordner.';
+  S.unsaved = false; S.savedOnce = true; saveDraft(); updateSaveState(); renderSug(); S.dirty = true;
+  let msg = (status === 'done' ? 'Als fertig geprüft gespeichert' : 'Als „in Arbeit“ gespeichert') + ', im Download-Ordner. Leg beide Dateien in den Session-Ordner.';
   if (warn.phaseOutside) msg += ' Hinweis: ' + warn.phaseOutside + ' Jagdphase(n) liegen außerhalb von Jagd oder Spiel.';
   if (warn.gaps) msg += ' Hinweis: ' + warn.gaps + ' Lücke(n) in Haltung, Aktivität oder Kopf.';
   toast(msg, 8000);
@@ -907,23 +1209,76 @@ function exportFiles() {
 function updateSaveState() {
   const el = $('#saveState');
   if (S.unsaved) { el.textContent = 'Ungespeichert · Entwurf im Browser gesichert'; el.className = 'unsaved'; }
-  else { el.textContent = S.savedOnce ? 'Gespeichert' : 'Keine Änderungen'; el.className = ''; }
+  else { el.textContent = S.savedOnce ? (S.reviewStatus === 'in_progress' ? 'Gespeichert · in Arbeit' : 'Gespeichert · fertig geprüft') : 'Keine Änderungen'; el.className = ''; }
 }
+// Speichern: Bei offenen Vorschlaegen erst nachfragen
+function requestSave() {
+  if (!S.loaded) return;
+  if (openCounts().total > 0) showReviewDialog('save'); else exportFiles('done');
+}
+function requestSwitch() {
+  const c = openCounts();
+  if (S.unsaved || (c.total > 0 && S.reviewStatus !== 'in_progress')) showReviewDialog('switch');
+  else $('#pickDir').click();
+}
+function showReviewDialog(mode) {
+  const c = openCounts(), d = $('#reviewDlg');
+  d.dataset.mode = mode;
+  $('#reviewTitle').textContent = c.total ? 'Noch nicht alles geprüft' : 'Ungespeicherte Änderungen';
+  $('#reviewMsg').textContent = c.total
+    ? `Es gibt noch ${c.total} ungeprüfte Vorschläge (${c.bounds} Grenzen, ${c.heads} Kopfbewegungen).`
+    : 'Deine Änderungen sind noch nicht gespeichert.';
+  $('#dlgNext').hidden = !c.total;
+  $('#dlgLater').textContent = c.total ? 'Später weitermachen' : 'Speichern';
+  $('#dlgDone').hidden = !c.total;
+  $('#dlgDiscard').hidden = mode !== 'switch';
+  d.showModal();
+}
+$('#dlgLater').onclick = () => { const m = $('#reviewDlg').dataset.mode; $('#reviewDlg').close(); exportFiles(openCounts().total ? 'in_progress' : 'done'); if (m === 'switch') setTimeout(() => $('#pickDir').click(), 600); };
+$('#dlgDone').onclick = () => { const m = $('#reviewDlg').dataset.mode; $('#reviewDlg').close(); exportFiles('done'); if (m === 'switch') setTimeout(() => $('#pickDir').click(), 600); };
+$('#dlgNext').onclick = () => { $('#reviewDlg').close(); S.playhead = Math.max(0, S.playhead); nextItem(1); };
+$('#dlgDiscard').onclick = () => { $('#reviewDlg').close(); S.unsaved = false; $('#pickDir').click(); };
+$('#dlgCancel').onclick = () => $('#reviewDlg').close();
 
 // ---------- Seitenleiste ----------
-function renderAll() { renderPalette(); renderCurrent(); renderSync(); updateSaveState(); updatePlayBtn(); }
+function renderAll() { renderPalette(); renderCurrent(); renderSync(); renderSug(); updateSaveState(); updatePlayBtn(); }
+function renderSug() {
+  if (!S.loaded) return;
+  const c = openCounts(), chip = $('#openChip');
+  chip.hidden = false;
+  chip.classList.toggle('ok', !c.total);
+  chip.textContent = c.total ? `${c.total} offen` : 'Alles geprüft';
+  const st = S.reviewStatus === 'done' ? '<span class="status done">fertig geprüft</span>' : S.reviewStatus === 'in_progress' ? '<span class="status prog">in Arbeit</span>' : '<span class="status">neu</span>';
+  $('#sugPanel').innerHTML =
+    `<h3>Vorschläge</h3>` +
+    `<div class="kv"><span>Offen</span><b>${c.total}</b></div>` +
+    `<div class="kv"><span>davon Grenzen</span><b>${c.bounds}</b></div>` +
+    `<div class="kv"><span>davon Kopfbewegungen</span><b>${c.heads}</b></div>` +
+    `<div class="kv"><span>Status</span>${st}</div>` +
+    `<div class="btnrow"><button data-sug="next">Nächster <kbd>N</kbd></button><button data-sug="accept">Übernehmen <kbd>↩</kbd></button><button data-sug="dismiss">Verwerfen <kbd>X</kbd></button></div>` +
+    `<div class="btnrow"><select id="sensSel" title="Empfindlichkeit der Grenzvorschläge">${Object.entries(SENS).map(([k, v]) => `<option value="${k}" ${k === S.sens ? 'selected' : ''}>Empfindlichkeit ${v.label}</option>`).join('')}</select><button data-sug="recompute">Neu berechnen</button></div>` +
+    `<p class="hint">Orange gestrichelt: Stellen, an denen sich die Bewegung deutlich ändert. Übernehmen verschiebt die nächste Grenze dorthin oder setzt eine neue. Gestrichelte Kopfbewegungen sind Vorschläge: Label wählen, übernehmen oder verwerfen.</p>`;
+}
+$('#sugPanel').addEventListener('click', e => {
+  const b = e.target.closest('button[data-sug]'); if (!b) return;
+  ({ next: () => nextItem(1), accept: acceptItem, dismiss: dismissItem, recompute: recomputeSuggestions })[b.dataset.sug]();
+});
+$('#sugPanel').addEventListener('change', e => { if (e.target.id === 'sensSel') { S.sens = e.target.value; e.target.blur(); recomputeSuggestions(); } });
 function renderCurrent() {
   const lvl = S.active, a = S.tracks[lvl]; if (!a) return;
-  const g = a[curIndex()], o = S.original[lvl][idxAt(S.original[lvl], S.playhead)];
+  const selected = !!(S.sel && S.sel.level === lvl);
+  const g = a[targetIndex()], o = S.original[lvl][idxAt(S.original[lvl], (g.s + g.e) / 2)];
   const col = colorOf(lvl, g.label);
   const differs = o && (o.label !== g.label || Math.abs(o.s - g.s) > 0.5 || Math.abs(o.e - g.e) > 0.5);
   $('#curPanel').innerHTML =
-    `<h3>${esc(LEVEL_TITLES[lvl] || lvl)} am Playhead</h3>` +
+    `<h3>${selected ? 'Ausgewählt: ' + esc(LEVEL_TITLES[lvl] || lvl) : esc(LEVEL_TITLES[lvl] || lvl) + ' am roten Strich'}</h3>` +
     `<div class="lab">${col ? `<span class="sw" style="background:${col}"></span>` : ''}${esc(displayOf(lvl, g.label))}${g.unsure ? ' <span class="muted" style="font-weight:400;font-size:12px">unsicher</span>' : ''}</div>` +
     `<div class="times">${fmt(g.s)} bis ${fmt(g.e)} · ${fmtSec(g.e - g.s)}</div>` +
     (differs ? `<div class="live">Live-Label hier: <b>${esc(displayOf(lvl, o.label))}</b> (${fmt(o.s)} bis ${fmt(o.e)})</div>` : `<div class="live">Wie live gelabelt</div>`) +
     `<label><input type="checkbox" id="unsureCb" ${g.unsure ? 'checked' : ''} ${g.label == null ? 'disabled' : ''}> Unsicher <kbd>U</kbd></label>` +
-    `<div class="acts"><button data-act="split">Teilen <kbd>S</kbd></button><button data-act="boundary">Grenze hierher <kbd>B</kbd></button><button data-act="delete">Löschen <kbd>⌫</kbd></button></div>`;
+    `<div class="acts"><button data-act="split">Teilen <kbd>S</kbd></button><button data-act="boundary">Grenze hierher <kbd>B</kbd></button><button data-act="delete">Löschen <kbd>⌫</kbd></button></div>` +
+    (g.sug ? `<div class="sugnote">Vorschlag, noch ungeprüft. Label wählen, mit <kbd>↩</kbd> übernehmen oder mit <kbd>X</kbd> verwerfen.</div>` : '') +
+    (selected ? `<p class="hint">Ein Label-Klick gilt für dieses ganze Fenster. <kbd>Esc</kbd> hebt die Auswahl auf.</p>` : `<p class="hint">Klick auf ein Fenster, um es auszuwählen.</p>`);
   highlightPalette(g.label);
 }
 $('#curPanel').addEventListener('click', e => {
@@ -938,44 +1293,54 @@ function renderPalette() {
   for (const k of keys) { const g = groupOf(lvl, k) || '_'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(k); }
   const gs = [...groups.keys()].sort((a, b) => GROUP_ORDER.indexOf(a) - GROUP_ORDER.indexOf(b));
   let html = '';
-  for (const g of gs) {
+  if (!groups.size) groups.set('_', []);
+  for (const g of gs.length ? gs : ['_']) {
+    const gTitle = g !== '_' ? (GROUP_TITLES[g] || g) : (LEVEL_TITLES[lvl] || lvl);
+    const adding = S.adding && S.adding.level === lvl && (S.adding.group || '_') === g;
     html += `<div class="pgroup">${g !== '_' && gs.length > 1 ? `<div class="ptitle">${esc(GROUP_TITLES[g] || g)}</div>` : ''}<div class="pbtns">` +
       groups.get(g).map(k => `<button class="lbl" data-label="${esc(k)}" style="--c:${colorOf(lvl, k)}"><span class="dot"></span>${esc(titleOf(lvl, k))}</button>`).join('') +
+      (adding
+        ? `<span class="addrow"><input id="newLabel" type="text" maxlength="40" placeholder="Neues Label in „${esc(gTitle)}“"><button id="addLabelBtn">OK</button></span>`
+        : `<button class="lbl add" data-add="${esc(g)}" title="Eigenes Label in „${esc(gTitle)}“ anlegen">+</button>`) +
       `</div></div>`;
   }
   if (!GAPFREE.has(lvl)) html += `<div class="pgroup"><div class="pbtns"><button class="lbl empty" data-label="" style="--c:#8E8E93">Leer (kein Label)</button></div></div>`;
-  if (lvl === 'behavior') html += `<div class="pgroup"><div class="ptitle">Eigenes Label hinzufügen</div><div class="addrow"><input id="newLabel" type="text" maxlength="40" placeholder="z. B. Gähnen"><button id="addLabelBtn">Hinzufügen</button></div></div>`;
   $('#palette').innerHTML = html;
   $('#paletteTitle').textContent = 'Labels: ' + (LEVEL_TITLES[lvl] || lvl);
   $('#paletteHint').textContent = {
-    behavior: 'Klick: Segment am Playhead umbenennen. Shift-Klick: ab dem Playhead ein neues Segment.',
-    head_motion: 'Klick an einer leeren Stelle: Kopfbewegung am Playhead einfügen (0,5 s). Klick auf eine Bewegung: umbenennen. Leer: Bewegung entfernen.',
-    hunt_phase: 'Jagdphasen nur innerhalb von Jagd oder Spiel. Shift-Klick: ab dem Playhead eine neue Phase.',
-  }[lvl] || 'Shift-Klick auf ein Label: ab dem Playhead ein neues Segment.';
+    behavior: 'Klick auf ein Label: gilt für das ausgewählte Fenster. Shift-Klick: ab dem roten Strich ein neues Fenster.',
+    head_motion: 'Fenster mit Bewegung auswählen und Label klicken. In einer Lücke entsteht eine Bewegung von 0,5 s. Leer entfernt sie.',
+    hunt_phase: 'Jagdphasen nur innerhalb von Jagd oder Spiel. Klick: gilt für das ausgewählte Fenster.',
+  }[lvl] || 'Klick auf ein Label: gilt für das ausgewählte Fenster.';
+  $('#paletteHint').textContent += ' Mit + legst du in jeder Kategorie eigene Labels an.';
   S.curKey = '';
+  if (S.adding) setTimeout(() => { const i = $('#newLabel'); if (i) i.focus(); }, 0);
 }
 function submitCustomLabel() {
-  const input = $('#newLabel'); if (!input) return;
-  const key = addCustomLabel(input.value);
+  const input = $('#newLabel'); if (!input || !S.adding) return;
+  const { level, group } = S.adding;
+  const key = addCustomLabel(level, input.value, group);
   if (!key) { toast('Gib zuerst einen Namen ein'); return; }
-  input.value = ''; input.blur();
+  S.adding = null;
   renderPalette();
-  toast('Label „' + titleOf('behavior', key) + '“ angelegt. Klick es an, um es zu setzen.');
+  toast('Label „' + titleOf(level, key) + '“ angelegt. Klick es an, um es zu setzen.');
 }
+function cancelCustomLabel() { S.adding = null; renderPalette(); }
 function highlightPalette(label) {
   for (const b of document.querySelectorAll('#palette button.lbl')) b.classList.toggle('cur', (b.dataset.label || null) === (label ?? null));
 }
-$('#palette').addEventListener('keydown', e => { if (e.target.id === 'newLabel' && e.key === 'Enter') { e.preventDefault(); submitCustomLabel(); } });
+$('#palette').addEventListener('keydown', e => {
+  if (e.target.id !== 'newLabel') return;
+  if (e.key === 'Enter') { e.preventDefault(); submitCustomLabel(); }
+  else if (e.key === 'Escape') { e.preventDefault(); cancelCustomLabel(); }
+});
 $('#palette').addEventListener('click', e => {
   if (e.target.closest('#addLabelBtn')) { submitCustomLabel(); return; }
+  const add = e.target.closest('button[data-add]');
+  if (add) { S.adding = { level: S.active, group: add.dataset.add === '_' ? null : add.dataset.add }; renderPalette(); return; }
   const b = e.target.closest('button.lbl'); if (!b) return;
   const label = b.dataset.label || null;
-  if (e.shiftKey || S.mode === 'from') fromHere(label); else relabel(label);
-});
-$('#modeSeg').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  S.mode = b.dataset.mode;
-  for (const x of $('#modeSeg').children) x.classList.toggle('on', x === b);
+  if (e.shiftKey) fromHere(label); else relabel(label);
 });
 
 function renderSync() {
@@ -1013,8 +1378,19 @@ function getView() {
 const xOf = T => L.gutter + (T - S.v.T0) / S.v.w * S.v.plotW;
 const tOf = x => S.v.T0 + (x - L.gutter) / S.v.plotW * S.v.w;
 
+function applyLayout() {
+  const app = $('#app');
+  const portrait = !!(S.hasVideo && videoEl.videoWidth && videoEl.videoHeight > videoEl.videoWidth);
+  app.classList.toggle('portrait', portrait);
+  if (portrait) {
+    const top = $('#app > header').offsetHeight + ($('#banner').hidden ? 0 : $('#banner').offsetHeight);
+    const w = Math.round(clamp((window.innerHeight - top) * videoEl.videoWidth / videoEl.videoHeight, 220, window.innerWidth * 0.42));
+    document.documentElement.style.setProperty('--video-w', w + 'px');
+  }
+}
 function resize() {
   if (!S.loaded) return;
+  applyLayout();
   dpr = window.devicePixelRatio || 1;
   W = Math.floor($('#timeline').clientWidth);
   H = sensorsTop() + 2 * (L.sensorH + L.sensorGap);
@@ -1060,7 +1436,7 @@ function draw() {
   }
 
   // Spuren
-  const tt = tracksTop(), activeIdx = curIndex();
+  const tt = tracksTop(), activeIdx = targetIndex(), hasSel = !!(S.sel && S.sel.level === S.active);
   S.levels.forEach((lvl, li) => {
     const y0 = tt + li * (L.trackH + L.trackGap), h = L.trackH;
     ctx.fillStyle = lvl === S.active ? C.trackActive : (li % 2 ? C.trackAlt : C.trackBg);
@@ -1073,7 +1449,8 @@ function draw() {
       if (g.label != null) {
         const col = colorOf(lvl, g.label), faint = lvl === 'head' && g.label === 'neutral';
         ctx.globalAlpha = faint ? 0.28 : 0.92; ctx.fillStyle = col; ctx.fillRect(xa, y0 + 2, xb - xa, h - 4); ctx.globalAlpha = 1;
-        if (g.unsure) { ctx.fillStyle = getHatch(); ctx.fillRect(xa, y0 + 2, xb - xa, h - 4); }
+        if (g.unsure || g.sug) { ctx.fillStyle = getHatch(); ctx.fillRect(xa, y0 + 2, xb - xa, h - 4); }
+        if (g.sug) { ctx.strokeStyle = '#E8962A'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.strokeRect(xa + 1, y0 + 2, xb - xa - 2, h - 4); ctx.setLineDash([]); }
         if (xb - xa > 18) {
           ctx.font = font(11, 500); ctx.fillStyle = faint ? C.text : textOn(col);
           ctx.fillText(ellipsize(ctx, displayOf(lvl, g.label) + (g.unsure ? ' ?' : ''), xb - xa - 8), xa + 4, y0 + h / 2 + 0.5);
@@ -1081,7 +1458,8 @@ function draw() {
       }
       if (i > 0 && g.s >= T0) { ctx.fillStyle = C.sep; ctx.fillRect(Math.round(xOf(g.s)) - 1, y0, 2, h); }
       if (lvl === S.active && i === activeIdx) {
-        ctx.strokeStyle = C.text; ctx.lineWidth = 2; ctx.strokeRect(xa + 1, y0 + 1, xb - xa - 2, h - 2);
+        if (hasSel) { ctx.fillStyle = 'rgba(10,132,255,.18)'; ctx.fillRect(xa, y0, xb - xa, h); ctx.strokeStyle = C.accent; ctx.lineWidth = 3; ctx.strokeRect(xa + 1.5, y0 + 1.5, xb - xa - 3, h - 3); }
+        else { ctx.strokeStyle = C.text; ctx.lineWidth = 1.5; ctx.strokeRect(xa + 1, y0 + 1, xb - xa - 2, h - 2); }
       }
     }
     // Grenzen der Live-Labels als kleine Markierung unten
@@ -1150,6 +1528,15 @@ function draw() {
     ctx.fillStyle = '#fff'; ctx.fillText(name, x + 4, 9.5);
   }
 
+  // Offene Grenzvorschlaege
+  for (const b of S.bounds) {
+    if (b.st !== 'open' || b.t < T0 || b.t > T1) continue;
+    const x = Math.round(xOf(b.t)) + 0.5, foc = S.focus && S.focus.ref === b;
+    ctx.strokeStyle = '#E8962A'; ctx.lineWidth = foc ? 2.5 : 1.5; ctx.setLineDash(foc ? [] : [5, 3]);
+    ctx.beginPath(); ctx.moveTo(x, tt); ctx.lineTo(x, H); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#E8962A'; ctx.beginPath(); ctx.moveTo(x - 5, L.ruler - 8); ctx.lineTo(x + 5, L.ruler - 8); ctx.lineTo(x, L.ruler - 1); ctx.fill();
+  }
+
   // Sync-Auswahl
   if (S.syncPick) {
     const x = Math.round(xOf(S.syncPick.videoT)) + 0.5;
@@ -1201,6 +1588,8 @@ function drawOverview() {
     if (g.label == null || g.label === 'unknown') continue;
     octx.fillStyle = colorOf(lvl, g.label); octx.fillRect(xo(g.s), 3, Math.max(1, xo(g.e) - xo(g.s)), 14);
   }
+  octx.fillStyle = '#E8962A';
+  for (const it of openItems()) octx.fillRect(Math.round(xo(it.t)), 17, 2, 6);
   if (S.hasVideo && S.videoDur) { octx.fillStyle = '#2FA84F'; octx.fillRect(xo(vStart()), 19, Math.max(1, xo(vStart() + S.videoDur * 1000) - xo(vStart())), 3); }
   const v = S.v; octx.strokeStyle = C.text; octx.lineWidth = 1;
   octx.strokeRect(xo(Math.max(0, v.T0)) + 0.5, 1.5, Math.max(3, xo(Math.min(S.duration, v.T0 + v.w)) - xo(Math.max(0, v.T0))), 22);
@@ -1236,6 +1625,7 @@ tl.addEventListener('mousedown', e => {
   if (S.syncPick) { applySync(T); return; }
   if (h.zone === 'track') {
     setActive(h.level);
+    if (h.boundary <= 0) select(h.level, T);
     if (h.boundary > 0) {
       pausePlayback();
       const snaps = [S.playhead];
@@ -1329,10 +1719,11 @@ $('#sensorMode').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   S.sensorMode = b.dataset.m; for (const x of $('#sensorMode').children) x.classList.toggle('on', x === b); S.dirty = true;
 });
-$('#exportBtn').onclick = exportFiles;
+$('#exportBtn').onclick = requestSave;
 $('#helpBtn').onclick = () => $('#help').showModal();
 $('#helpClose').onclick = () => $('#help').close();
-$('#openBtn').onclick = () => $('#pickDir').click();
+$('#openBtn').onclick = requestSwitch;
+$('#openChip').onclick = () => nextItem(1);
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
 
 for (const id of ['#pickDir', '#pickFiles']) $(id).addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) loadFiles(f); });
@@ -1352,7 +1743,7 @@ document.addEventListener('keydown', e => {
   const k = e.key, mod = e.metaKey || e.ctrlKey;
   if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
   if (mod && (k === 'y' || k === 'Y')) { e.preventDefault(); redo(); return; }
-  if (mod && (k === 's' || k === 'S')) { e.preventDefault(); exportFiles(); return; }
+  if (mod && (k === 's' || k === 'S')) { e.preventDefault(); requestSave(); return; }
   if (mod || e.altKey) return;
   let handled = true;
   switch (k) {
@@ -1370,7 +1761,11 @@ document.addEventListener('keydown', e => {
     case '+': case '=': zoomStep(-1); break;
     case '-': zoomStep(1); break;
     case '0': setZoom('all'); break;
-    case 'Escape': if (S.syncPick) { S.syncPick = null; renderSync(); S.dirty = true; } break;
+    case 'Escape': if (S.adding) cancelCustomLabel(); else if (S.syncPick) { S.syncPick = null; renderSync(); S.dirty = true; } else clearSelection(); break;
+    case 'n': nextItem(1); break;
+    case 'N': nextItem(-1); break;
+    case 'Enter': acceptItem(); break;
+    case 'x': case 'X': dismissItem(); break;
     default:
       if (/^[1-9]$/.test(k) && S.levels[+k - 1]) setActive(S.levels[+k - 1]); else handled = false;
   }
@@ -1395,9 +1790,9 @@ function loop(now) {
     if (S.dirty) {
       S.dirty = false;
       draw();
-      const a = S.tracks[S.active], g = a && a[curIndex()];
+      const a = S.tracks[S.active], g = a && a[targetIndex()];
       const oi = S.original[S.active] ? idxAt(S.original[S.active], S.playhead) : -1;
-      const key = S.active + '|' + (g ? g.s + '|' + g.e + '|' + g.label + '|' + g.unsure : '') + '|' + oi;
+      const key = S.active + '|' + (g ? g.s + '|' + g.e + '|' + g.label + '|' + g.unsure + '|' + !!g.sug : '') + '|' + oi + '|' + !!S.sel;
       if (key !== S.curKey) { S.curKey = key; renderCurrent(); }
       const vt = S.hasVideo && S.videoDur ? ` <small>Video ${fmt(videoEl.currentTime * 1000)}</small>` : '';
       $('#timeNow').innerHTML = fmt(S.playhead) + vt;
