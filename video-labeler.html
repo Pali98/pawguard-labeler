@@ -1,0 +1,1262 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PawGuard Video-Labeler</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f4f6; --panel: #ffffff; --panel2: #f0f0f3; --text: #1d1d1f; --muted: #6e6e73;
+  --border: rgba(0,0,0,.12); --accent: #0a84ff; --accent-bg: rgba(10,132,255,.12); --danger: #e5352b;
+  --track-bg: #f7f7f9; --track-alt: #f1f1f4; --track-active: #e8f1fd; --grid: rgba(0,0,0,.07);
+  --playhead: #ff3b30; --shade: rgba(0,0,0,.06); --sep: rgba(255,255,255,.9);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416; --panel: #1e1e21; --panel2: #29292d; --text: #f2f2f4; --muted: #9a9aa1;
+    --border: rgba(255,255,255,.12); --accent-bg: rgba(10,132,255,.22);
+    --track-bg: #19191c; --track-alt: #1d1d20; --track-active: #1a2a40; --grid: rgba(255,255,255,.07);
+    --shade: rgba(255,255,255,.05); --sep: rgba(0,0,0,.55);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; }
+button, .btn { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border);
+  border-radius: 7px; padding: 5px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+button:hover, .btn:hover { background: var(--panel2); }
+button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover, .btn.primary:hover { filter: brightness(1.08); }
+button:disabled { opacity: .45; cursor: default; }
+kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0 4px; border: 1px solid var(--border);
+  border-bottom-width: 2px; border-radius: 4px; color: var(--muted); background: var(--panel2); }
+code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.muted { color: var(--muted); }
+.hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+.vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+
+/* Startbildschirm */
+#start { height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; }
+#start[hidden] { display: none; }
+.drop { width: min(620px, 100%); border: 2px dashed var(--border); border-radius: 18px; padding: 44px 36px; text-align: center; background: var(--panel); }
+.drop.over { border-color: var(--accent); background: var(--accent-bg); }
+.drop h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+.drop .sub { color: var(--muted); margin: 0 0 22px; }
+.drop .row { display: flex; gap: 10px; justify-content: center; margin: 18px 0; }
+.err { color: var(--danger); min-height: 1em; }
+
+/* App */
+#app { height: 100%; display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; }
+#app[hidden] { display: none; }
+#app > header { grid-row: 1; } #banner { grid-row: 2; } #app > main { grid-row: 3; } #app > .timeline { grid-row: 4; }
+header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--border); }
+header .title { font-weight: 600; }
+header .session { color: var(--muted); }
+header .spacer { flex: 1; }
+#saveState { color: var(--muted); font-size: 12px; }
+#saveState.unsaved { color: #c77700; }
+#banner { display: flex; align-items: center; gap: 10px; padding: 7px 14px; background: var(--accent-bg); border-bottom: 1px solid var(--border); }
+#banner[hidden] { display: none; }
+#banner .msg { flex: 1; }
+main { display: grid; grid-template-columns: minmax(0,1fr) 340px; grid-template-rows: minmax(0,1fr); min-height: 0; }
+.stage { display: flex; flex-direction: column; min-height: 0; }
+.videoWrap { flex: 1; min-height: 120px; background: #000; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+video { max-width: 100%; max-height: 100%; display: block; }
+#videoMsg { position: absolute; left: 12px; top: 12px; background: rgba(0,0,0,.65); color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 12px; }
+#videoMsg[hidden] { display: none; }
+.transport { display: flex; align-items: center; gap: 5px; padding: 7px 10px; background: var(--panel); border-top: 1px solid var(--border); flex-wrap: wrap; }
+.transport button { padding: 5px 8px; }
+.transport .time { font: 600 15px ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0 8px; }
+.transport .time small { font-weight: 400; color: var(--muted); font-size: 11px; margin-left: 6px; }
+.transport .sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+.transport select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 7px; padding: 4px 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 4px 9px; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--accent); color: #fff; }
+#zoomLabel { min-width: 46px; text-align: center; color: var(--muted); }
+aside { border-left: 1px solid var(--border); background: var(--panel); overflow-y: auto; min-height: 0; }
+.panel { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.panel h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.cur .lab { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; }
+.sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.cur .times { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); margin: 4px 0 2px; }
+.cur .live { font-size: 12px; color: var(--muted); }
+.cur .live b { color: var(--text); font-weight: 500; }
+.cur .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cur label { display: flex; align-items: center; gap: 6px; margin-top: 8px; cursor: pointer; }
+.pgroup { margin-top: 8px; }
+.ptitle { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.pbtns { display: flex; flex-wrap: wrap; gap: 5px; }
+button.lbl { padding: 3px 8px 3px 6px; font-size: 12px; border-radius: 6px; }
+button.lbl .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+button.lbl.cur { background: var(--c); border-color: var(--c); color: #fff; }
+button.lbl.cur .dot { background: #fff; }
+button.lbl.empty { border-style: dashed; }
+.kv { display: flex; justify-content: space-between; gap: 10px; margin: 3px 0; }
+.kv b { font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+#syncBtn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.timeline { background: var(--panel); border-top: 1px solid var(--border); padding: 4px 0 6px; user-select: none; -webkit-user-select: none; }
+#overview, #tl { display: block; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(30,30,32,.94); color: #fff;
+  padding: 9px 16px; border-radius: 10px; max-width: 80vw; font-size: 13px; z-index: 10; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+#toast[hidden] { display: none; }
+dialog { border: 1px solid var(--border); border-radius: 14px; background: var(--panel); color: var(--text); padding: 18px 22px; max-width: 560px; }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog h2 { margin: 0 0 10px; font-size: 17px; }
+dialog table { border-collapse: collapse; width: 100%; }
+dialog td { padding: 4px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+dialog td:first-child { white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div id="start">
+  <div class="drop" id="drop">
+    <h1>PawGuard Video-Labeler</h1>
+    <p class="sub">Labels am Video nachschärfen</p>
+    <p>Zieh einen Session-Ordner aus der Labeler-App hierher.<br>Darin liegen <code>session.json</code>, <code>labels.csv</code>, <code>imu.csv</code>, <code>events.csv</code> und <code>video.mov</code>.</p>
+    <div class="row">
+      <label class="btn primary">Ordner wählen<input class="vh" type="file" id="pickDir" webkitdirectory></label>
+      <label class="btn">Dateien wählen<input class="vh" type="file" id="pickFiles" multiple></label>
+    </div>
+    <p class="muted">Alles bleibt auf deinem Mac, es wird nichts hochgeladen. Am besten in Safari öffnen.</p>
+    <p class="err" id="startErr"></p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <span class="title">PawGuard Video-Labeler</span>
+    <span class="session" id="sessionName"></span>
+    <span class="spacer"></span>
+    <span id="saveState"></span>
+    <button id="openBtn" title="Andere Session laden">Session wechseln</button>
+    <button id="helpBtn">Tastenkürzel</button>
+    <button id="exportBtn" class="primary" title="labels_video.csv und video_sync.json speichern (⌘S)">Speichern</button>
+  </header>
+  <div id="banner" hidden><span class="msg"></span><span class="acts"></span></div>
+  <main>
+    <section class="stage">
+      <div class="videoWrap">
+        <video id="video" playsinline muted preload="auto"></video>
+        <div id="videoMsg" hidden></div>
+      </div>
+      <div class="transport">
+        <button id="prevB" title="Vorige Grenze (,)">&#8676; Grenze</button>
+        <button id="prevF" title="1 Bild zurück (←)">&#9664; Bild</button>
+        <button id="playBtn" class="primary" title="Abspielen / Pause (Leertaste)" style="min-width:74px;justify-content:center">Abspielen</button>
+        <button id="nextF" title="1 Bild vor (→)">Bild &#9654;</button>
+        <button id="nextB" title="Nächste Grenze (.)">Grenze &#8677;</button>
+        <span class="time" id="timeNow">00:00.000</span>
+        <span class="sep"></span>
+        <select id="rate" title="Tempo"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+        <span class="sep"></span>
+        <button id="zoomOut" title="Mehr zeigen (−)">−</button>
+        <span id="zoomLabel">10 s</span>
+        <button id="zoomIn" title="Weniger zeigen (+)">+</button>
+        <button id="zoomAll" title="Ganze Session (0)">Alles</button>
+        <span class="sep"></span>
+        <span class="seg" id="sensorMode"><button data-m="axes" class="on">Achsen</button><button data-m="mag">Betrag</button></span>
+      </div>
+    </section>
+    <aside>
+      <div class="panel cur" id="curPanel"></div>
+      <div class="panel">
+        <h3 id="paletteTitle">Labels</h3>
+        <span class="seg" id="modeSeg"><button data-mode="relabel" class="on">Segment umbenennen</button><button data-mode="from">Ab Playhead neu</button></span>
+        <p class="hint">Shift-Klick auf ein Label: ab dem Playhead ein neues Segment.</p>
+        <div id="palette"></div>
+      </div>
+      <div class="panel" id="syncPanel"></div>
+    </aside>
+  </main>
+  <section class="timeline" id="timeline">
+    <canvas id="overview"></canvas>
+    <canvas id="tl"></canvas>
+  </section>
+</div>
+
+<dialog id="help">
+  <h2>Tastenkürzel</h2>
+  <table>
+    <tr><td><kbd>Leertaste</kbd></td><td>Abspielen / Pause</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>1 Bild zurück / vor (mit <kbd>⇧</kbd>: 1 Sekunde)</td></tr>
+    <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Zur vorigen / nächsten Grenze der aktiven Spur</td></tr>
+    <tr><td><kbd>B</kbd></td><td>Nächstgelegene Grenze auf den Playhead setzen</td></tr>
+    <tr><td><kbd>S</kbd></td><td>Segment am Playhead teilen</td></tr>
+    <tr><td><kbd>U</kbd></td><td>Segment als unsicher markieren (an/aus)</td></tr>
+    <tr><td><kbd>⌫</kbd></td><td>Segment löschen (der linke Nachbar übernimmt die Zeit)</td></tr>
+    <tr><td><kbd>1</kbd> bis <kbd>4</kbd>, <kbd>↑</kbd> <kbd>↓</kbd></td><td>Aktive Spur wählen</td></tr>
+    <tr><td><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></td><td>Zoom rein / raus / ganze Session</td></tr>
+    <tr><td><kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd></td><td>Rückgängig / Wiederholen</td></tr>
+    <tr><td><kbd>⌘S</kbd></td><td>Speichern</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Sync-Punkt abbrechen</td></tr>
+  </table>
+  <p class="hint">Maus: Klick in die Zeitleiste springt dorthin. Grenzen lassen sich mit der Maus ziehen, sie rasten am Playhead und an Grenzen der anderen Spuren ein (<kbd>⌥</kbd> gedrückt halten: ohne Einrasten). Mit dem Trackpad wischen verschiebt die Ansicht, Zwei-Finger-Zoom zoomt.</p>
+  <p style="text-align:right;margin:14px 0 0"><button id="helpClose" class="primary">Schließen</button></p>
+</dialog>
+
+<div id="toast" hidden></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const TOOL = 'PawGuard Video-Labeler 1.0';
+
+// ---------- Label-Schema: Reihenfolge, Gruppen, Farben ----------
+const LEVEL_TITLES = { posture: 'Haltung', activity: 'Aktivität', head: 'Kopf', hunt_phase: 'Jagdphase', behavior: 'Verhalten' };
+const EDIT_PREF = ['posture', 'activity', 'head', 'hunt_phase', 'behavior'];
+const GAPFREE = new Set(['posture', 'activity', 'head', 'behavior']);
+const ORDER = {
+  posture: ['lying', 'sitting', 'standing', 'crouched', 'moving', 'unknown'],
+  activity: ['none', 'unknown', 'walking', 'trotting', 'running', 'jump_up', 'jump_down', 'climbing', 'eating', 'drinking',
+    'groom_paw', 'groom_face', 'groom_belly', 'groom_flank', 'groom_tail', 'groom_rear', 'grooming',
+    'claw_horizontal', 'claw_vertical', 'scratch_ear', 'scratch_collar', 'scratching', 'toileting', 'covering',
+    'playing', 'social', 'sniffing', 'head_rub', 'stretching', 'rolling', 'shaking', 'hunting'],
+  head: ['neutral', 'head_up', 'head_down', 'head_turn_left', 'head_turn_right'],
+  hunt_phase: ['searching', 'fixating', 'chattering', 'stalking', 'crouching', 'ready', 'pounce', 'leap_up', 'paw_swipe',
+    'chase', 'catch', 'kill_bite', 'prey_play', 'prey_carry', 'prey_eat', 'abort'],
+};
+const GROUP_ORDER = ['general', 'posture', 'locomotion', 'vertical', 'intake', 'grooming', 'head', 'scratch', 'toilet', 'social', 'other', 'hunt', 'preparation', 'attack', 'after_catch'];
+const GROUP_TITLES = { general: 'Allgemein', posture: 'Haltung', locomotion: 'Fortbewegung', vertical: 'Springen & Klettern',
+  intake: 'Fressen & Trinken', grooming: 'Putzen', head: 'Kopf', scratch: 'Kratzen', toilet: 'Toilette', social: 'Spiel & Sozial',
+  other: 'Sonstiges', hunt: 'Jagd', preparation: 'Vorbereitung', attack: 'Angriff', after_catch: 'Nach dem Fang' };
+const GROUP_COLORS = { general: '#8E8E93', posture: '#0A84FF', locomotion: '#2FA84F', vertical: '#AF52DE', intake: '#A2845E',
+  grooming: '#F2306A', head: '#32ADE6', scratch: '#FF9500', toilet: '#00A9A2', social: '#5856D6', other: '#2A9DB8', hunt: '#FF3B30',
+  preparation: '#E8962A', attack: '#FF5A36', after_catch: '#A8743A' };
+const POSTURE_COLORS = { lying: '#5E5CE6', sitting: '#0A84FF', standing: '#3B9BE0', crouched: '#2A9DB8', moving: '#2FA84F', unknown: '#8E8E93' };
+const HEAD_COLORS = { neutral: '#8E8E93', head_up: '#D69E00', head_down: '#A0661A', head_turn_left: '#32ADE6', head_turn_right: '#0068C0' };
+const AXIS_COLORS = ['#FF453A', '#28B04C', '#0A84FF'];
+const EVENT_NAMES = { sync_marker: 'Sync', collar_adjusted: 'Halsband', collar_check_ok: 'Check', video_start: 'Video an',
+  video_stop: 'Video aus', device_clock_reset: 'Uhr-Reset' };
+const SEQ_LABELS = new Set(['hunting', 'playing']);
+const FPS = 30, FRAME_MS = 1000 / FPS, MIN_MS = 20;
+const ZOOMS = [2000, 5000, 10000, 30000, 60000, 180000, 600000];
+const L = { gutter: 112, ruler: 22, trackH: 30, trackGap: 2, sensorH: 84, sensorGap: 8, right: 10 };
+
+// ---------- Zustand ----------
+const S = {
+  loaded: false, meta: {}, schema: {}, sessionId: '', duration: 0, imu: null, events: [],
+  original: {}, passthrough: [], levels: [], tracks: {}, active: 'activity',
+  playhead: 0, viewT0: 0, windowMs: 10000, rate: 1,
+  hasVideo: false, videoDur: 0, videoURL: null, videoName: '', videoStartMs: 0, offsetMs: 0,
+  playing: false, lastTick: 0, history: [], future: [], unsaved: false, savedOnce: false,
+  mode: 'relabel', sensorMode: 'axes', syncPick: null, drag: null, hoverX: null, dirty: true, curKey: '', v: null,
+};
+window.PGVL = S; // fuer Tests und Fehlersuche in der Konsole
+
+const videoEl = $('#video');
+const tl = $('#tl'), ctx = tl.getContext('2d');
+const ov = $('#overview'), octx = ov.getContext('2d');
+let W = 0, H = 0, dpr = 1, C = {};
+
+// ---------- Hilfen ----------
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function fmt(ms, withMs = true) {
+  const neg = ms < 0; ms = Math.abs(Math.round(ms));
+  const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60, r = ms % 1000;
+  return (neg ? '−' : '') + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + (withMs ? '.' + String(r).padStart(3, '0') : '');
+}
+const fmtSec = ms => (ms / 1000).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' s';
+const fmtSigned = ms => (ms > 0 ? '+' : ms < 0 ? '−' : '±') + Math.abs(Math.round(ms)) + ' ms';
+function toast(msg, ms = 4200) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, ms);
+}
+function readColors() {
+  const cs = getComputedStyle(document.documentElement), g = n => cs.getPropertyValue(n).trim();
+  C = { bg: g('--bg'), panel: g('--panel'), panel2: g('--panel2'), text: g('--text'), muted: g('--muted'), border: g('--border'),
+    accent: g('--accent'), trackBg: g('--track-bg'), trackAlt: g('--track-alt'), trackActive: g('--track-active'),
+    grid: g('--grid'), playhead: g('--playhead'), shade: g('--shade'), sep: g('--sep') };
+  S.dirty = true;
+}
+function textOn(hex) {
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.66 ? '#1d1d1f' : '#ffffff';
+}
+function hashColor(s) {
+  let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const pal = ['#0A84FF', '#2FA84F', '#AF52DE', '#FF9500', '#F2306A', '#00A9A2', '#5856D6', '#A2845E', '#2A9DB8'];
+  return pal[h % pal.length];
+}
+
+// ---------- Schema-Zugriff ----------
+function titleOf(level, label) {
+  if (label == null) return 'Leer';
+  return (S.schema[level] && S.schema[level][label]) || label;
+}
+function groupOf(level, label) {
+  const sc = S.schema;
+  if (level === 'activity') return sc.activity_group && sc.activity_group[label];
+  if (level === 'behavior') return sc.behavior_group && sc.behavior_group[label];
+  if (level === 'hunt_phase') return sc.hunt_phase_stage && sc.hunt_phase_stage[label];
+  return null;
+}
+function displayOf(level, label) {
+  const t = titleOf(level, label);
+  if (groupOf(level, label) === 'grooming' && !/putzen/i.test(t)) return 'Putzen ' + t;
+  return t;
+}
+function colorOf(level, label) {
+  if (label == null) return null;
+  if (level === 'posture') return POSTURE_COLORS[label] || hashColor(label);
+  if (level === 'head') return HEAD_COLORS[label] || hashColor(label);
+  const g = groupOf(level, label);
+  if (level === 'hunt_phase') return GROUP_COLORS[g] || '#FF9500';
+  return GROUP_COLORS[g] || hashColor(label);
+}
+function orderedKeys(level) {
+  let keys = Object.keys(S.schema[level] || {});
+  if (!keys.length) keys = [...new Set((S.tracks[level] || []).map(g => g.label).filter(Boolean))];
+  const ord = ORDER[level] || [];
+  return keys.sort((a, b) => {
+    const ia = ord.indexOf(a), ib = ord.indexOf(b);
+    if (ia >= 0 && ib >= 0) return ia - ib;
+    if (ia >= 0) return -1; if (ib >= 0) return 1;
+    return titleOf(level, a).localeCompare(titleOf(level, b), 'de');
+  });
+}
+
+// ---------- Segmente ----------
+const sameSeg = (a, b) => a.label === b.label && !!a.unsure === !!b.unsure && (a.huntId ?? null) === (b.huntId ?? null);
+function mergeSame(arr) {
+  const out = [];
+  for (const g of arr) {
+    const p = out[out.length - 1];
+    if (p && sameSeg(p, g) && Math.abs(p.e - g.s) < 0.5) p.e = g.e; else out.push({ ...g });
+  }
+  return out;
+}
+// Macht eine Spur lueckenlos von 0 bis zur Sessiondauer (Luecken werden zu leeren Segmenten)
+function normalize(segs, dur) {
+  segs = segs.filter(g => g.e > g.s).sort((a, b) => a.s - b.s);
+  const out = []; let t = 0;
+  for (const g of segs) {
+    const s = Math.max(g.s, t), e = Math.min(g.e, dur);
+    if (e <= s) continue;
+    if (s > t) out.push({ s: t, e: s, label: null, unsure: false, huntId: null });
+    out.push({ s, e, label: g.label, unsure: !!g.unsure, huntId: g.huntId ?? null });
+    t = e;
+  }
+  if (t < dur) out.push({ s: t, e: dur, label: null, unsure: false, huntId: null });
+  return mergeSame(out);
+}
+function idxAt(arr, T) {
+  let lo = 0, hi = arr.length - 1;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if (arr[m].e <= T) lo = m + 1; else if (arr[m].s > T) hi = m - 1; else return m;
+  }
+  return clamp(lo, 0, arr.length - 1);
+}
+const curIndex = (level = S.active, T = S.playhead) => idxAt(S.tracks[level], T);
+function firstVisible(arr, T) { // erster Index mit e > T
+  let lo = 0, hi = arr.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m].e <= T) lo = m + 1; else hi = m; }
+  return lo;
+}
+
+// ---------- Dateien laden ----------
+function parseCSVLines(text) { return text.split(/\r?\n/).filter(l => l.trim() && !l.startsWith('#')); }
+function parseLabels(text) {
+  const lines = parseCSVLines(text), head = lines[0].split(',').map(h => h.trim()), ix = n => head.indexOf(n);
+  const iL = ix('level'), iLab = ix('label'), iS = ix('start_ms'), iE = ix('end_ms'), iH = ix('hunt_id'), iU = ix('unsure');
+  if (iL < 0 || iS < 0 || iE < 0) throw new Error('Unbekanntes Format der Label-Datei');
+  const by = {};
+  for (const l of lines.slice(1)) {
+    const p = l.split(',');
+    (by[p[iL]] = by[p[iL]] || []).push({
+      s: +p[iS], e: +p[iE], label: p[iLab] || null,
+      huntId: iH >= 0 && p[iH] !== undefined && p[iH] !== '' ? +p[iH] : null,
+      unsure: iU >= 0 && p[iU] === '1',
+    });
+  }
+  return by;
+}
+function parseEvents(text) {
+  const lines = parseCSVLines(text), head = lines[0].split(','), it = head.indexOf('t_ms'), ie = head.indexOf('event');
+  return lines.slice(1).map(l => { const p = l.split(','); return { t: +p[it], event: p[ie] }; }).filter(e => isFinite(e.t));
+}
+function parseIMU(text) {
+  const lines = text.split(/\r?\n/), head = lines[0].split(','), ix = n => head.indexOf(n);
+  const pre = ix('lin_ax') >= 0 ? 'lin_a' : 'a';
+  const cols = [ix('t_ms'), ix(pre + 'x'), ix(pre + 'y'), ix(pre + 'z'), ix('gx'), ix('gy'), ix('gz')];
+  if (cols[0] < 0) throw new Error('imu.csv ohne Spalte t_ms');
+  const N = lines.length; const t = new Float64Array(N);
+  const a = [0, 1, 2].map(() => new Float32Array(N)), g = [0, 1, 2].map(() => new Float32Array(N));
+  let n = 0;
+  for (let i = 1; i < lines.length; i++) {
+    const l = lines[i]; if (!l) continue;
+    const p = l.split(','); t[n] = +p[cols[0]];
+    for (let k = 0; k < 3; k++) { a[k][n] = +p[cols[1 + k]] || 0; g[k][n] = +p[cols[4 + k]] || 0; }
+    n++;
+  }
+  const am = new Float32Array(n), gm = new Float32Array(n);
+  for (let i = 0; i < n; i++) { am[i] = Math.hypot(a[0][i], a[1][i], a[2][i]); gm[i] = Math.hypot(g[0][i], g[1][i], g[2][i]); }
+  return { n, t: t.subarray(0, n), a: a.map(x => x.subarray(0, n)), g: g.map(x => x.subarray(0, n)), am, gm };
+}
+
+async function filesFromDrop(dt) {
+  const entries = [...(dt.items || [])].map(it => it.webkitGetAsEntry ? it.webkitGetAsEntry() : null).filter(Boolean);
+  if (!entries.length) return [...dt.files];
+  const out = [];
+  async function walk(entry) {
+    if (entry.isFile) out.push(await new Promise((res, rej) => entry.file(res, rej)));
+    else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      for (;;) {
+        const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+        if (!batch.length) break;
+        for (const e of batch) await walk(e);
+      }
+    }
+  }
+  for (const e of entries) await walk(e);
+  return out;
+}
+
+function startError(msg) { $('#startErr').textContent = msg; if (S.loaded) toast(msg, 6000); }
+
+async function loadFiles(list) {
+  const files = {}; let video = null;
+  for (const f of list) {
+    const low = f.name.toLowerCase();
+    if (low.startsWith('.')) continue;
+    if (/\.(mov|mp4|m4v|webm)$/.test(low)) { if (!video || low === 'video.mov') video = f; continue; }
+    if (low.endsWith('labels_video.csv')) files['labels_video.csv'] = f;
+    else if (low.endsWith('video_sync.json')) files['video_sync.json'] = f;
+    else files[low] = f;
+  }
+  const missing = ['session.json', 'labels.csv', 'imu.csv'].filter(n => !files[n]);
+  if (missing.length) { startError('Es fehlt: ' + missing.join(', ') + '. Zieh am besten den ganzen Session-Ordner hinein.'); return; }
+  if (S.loaded && S.unsaved && !confirm('Es gibt ungespeicherte Änderungen. Trotzdem eine andere Session laden? Dein Entwurf bleibt im Browser gesichert.')) return;
+  try {
+    const session = JSON.parse(await files['session.json'].text());
+    const orig = parseLabels(await files['labels.csv'].text());
+    const resumed = !!files['labels_video.csv'];
+    const work = resumed ? parseLabels(await files['labels_video.csv'].text()) : orig;
+    const imu = parseIMU(await files['imu.csv'].text());
+    const events = files['events.csv'] ? parseEvents(await files['events.csv'].text()) : [];
+    let offset = 0;
+    if (files['video_sync.json']) { try { offset = +JSON.parse(await files['video_sync.json'].text()).video_offset_ms || 0; } catch (e) { /* ignorieren */ } }
+
+    S.meta = session.meta || {}; S.schema = session.label_schema || {};
+    S.sessionId = S.meta.session_id || 'session';
+    S.imu = imu; S.events = events;
+    let dur = (S.meta.end_unix_ms && S.meta.start_unix_ms) ? S.meta.end_unix_ms - S.meta.start_unix_ms : 0;
+    for (const arr of Object.values(orig)) for (const g of arr) dur = Math.max(dur, g.e);
+    if (imu.n) dur = Math.max(dur, imu.t[imu.n - 1]);
+    S.duration = Math.max(1000, Math.round(dur));
+
+    const present = new Set([...Object.keys(orig), ...Object.keys(work)]);
+    S.levels = EDIT_PREF.filter(l => present.has(l) || (S.schema[l] && Object.keys(S.schema[l]).length));
+    S.original = {}; S.tracks = {};
+    for (const l of S.levels) { S.original[l] = normalize(orig[l] || [], S.duration); S.tracks[l] = normalize(work[l] || [], S.duration); }
+    S.passthrough = [];
+    for (const [lvl, arr] of Object.entries(orig)) if (!S.levels.includes(lvl)) for (const g of arr) S.passthrough.push({ level: lvl, ...g });
+    S.active = S.levels.includes('activity') ? 'activity' : S.levels[0];
+
+    const vsEvent = events.find(e => e.event === 'video_start');
+    S.videoStartMs = S.meta.video_start_ms != null ? +S.meta.video_start_ms : (vsEvent ? vsEvent.t : 0);
+    S.offsetMs = offset;
+    S.history = []; S.future = []; S.unsaved = false; S.savedOnce = resumed; S.syncPick = null; S.drag = null;
+
+    if (S.videoURL) URL.revokeObjectURL(S.videoURL);
+    S.videoDur = 0;
+    if (video) { S.hasVideo = true; S.videoName = video.name; S.videoURL = URL.createObjectURL(video); videoEl.src = S.videoURL; }
+    else { S.hasVideo = false; S.videoName = ''; S.videoURL = null; videoEl.removeAttribute('src'); videoEl.load(); }
+
+    S.loaded = true;
+    $('#start').hidden = true; $('#app').hidden = false; $('#startErr').textContent = '';
+    $('#sessionName').textContent = S.sessionId + (S.meta.label_schema_version ? ' · Schema v' + S.meta.label_schema_version : '');
+    resize();
+    S.windowMs = 10000;
+    seek(S.hasVideo ? vStart() : 0);
+    S.viewT0 = S.playhead - 1000;
+    updateZoomLabel();
+    renderAll();
+
+    const draft = loadDraft();
+    if (draft && !draft.exported && draft.tracks) {
+      showBanner('Ungespeicherter Entwurf vom ' + new Date(draft.updatedAt).toLocaleString('de-DE') + ' gefunden.', [
+        ['Entwurf wiederherstellen', () => { restoreDraft(draft); hideBanner(); toast('Entwurf wiederhergestellt'); }],
+        ['Verwerfen', () => { clearDraft(); hideBanner(); }],
+      ]);
+    } else if (resumed) {
+      showBanner('labels_video.csv geladen: Du arbeitest an deiner gespeicherten Fassung weiter.', [['OK', hideBanner]]);
+    } else if (!S.hasVideo) {
+      showBanner('Kein Video im Ordner gefunden. Du kannst trotzdem labeln, aber ohne Bild.', [['OK', hideBanner]]);
+    } else hideBanner();
+  } catch (err) {
+    console.error(err);
+    startError('Die Dateien konnten nicht gelesen werden: ' + err.message);
+  }
+}
+
+// ---------- Entwurf im Browser ----------
+const draftKey = () => 'pg-video-labeler:' + S.sessionId;
+function saveDraft() {
+  try { localStorage.setItem(draftKey(), JSON.stringify({ v: 1, updatedAt: Date.now(), exported: !S.unsaved, tracks: S.tracks, offsetMs: S.offsetMs })); } catch (e) { /* Speicher nicht verfuegbar */ }
+}
+function loadDraft() { try { const r = localStorage.getItem(draftKey()); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+function clearDraft() { try { localStorage.removeItem(draftKey()); } catch (e) { /* egal */ } }
+function restoreDraft(d) {
+  pushHistory();
+  for (const l of S.levels) if (Array.isArray(d.tracks[l])) S.tracks[l] = normalize(d.tracks[l], S.duration);
+  S.offsetMs = +d.offsetMs || 0;
+  afterChange();
+}
+
+// ---------- Banner ----------
+function showBanner(msg, actions) {
+  const b = $('#banner'); b.querySelector('.msg').textContent = msg;
+  const box = b.querySelector('.acts'); box.innerHTML = '';
+  for (const [label, fn] of actions) { const btn = document.createElement('button'); btn.textContent = label; btn.onclick = fn; box.appendChild(btn); }
+  b.hidden = false; requestAnimationFrame(resize);
+}
+function hideBanner() { $('#banner').hidden = true; requestAnimationFrame(resize); }
+
+// ---------- Zeit, Video, Abspielen ----------
+const vStart = () => S.videoStartMs + S.offsetMs;            // Sensorzeit beim ersten Videobild
+const tFromVideo = v => vStart() + v * 1000;
+const covers = T => S.hasVideo && S.videoDur > 0 && T >= vStart() && T <= vStart() + S.videoDur * 1000;
+const isPlaying = () => (S.hasVideo && S.videoDur) ? !videoEl.paused : S.playing;
+
+function seek(T, opts = {}) {
+  T = clamp(T, 0, S.duration);
+  S.playhead = T;
+  if (S.hasVideo && S.videoDur) {
+    const v = clamp((T - vStart()) / 1000, 0, Math.max(0, S.videoDur - 0.001));
+    if (Math.abs(videoEl.currentTime - v) > 0.0005) videoEl.currentTime = v;
+  }
+  if (opts.ensure) ensureVisible(T);
+  updateVideoMsg();
+  S.dirty = true;
+}
+function ensureVisible(T) {
+  if (S.windowMs === 'all') return;
+  const w = S.windowMs;
+  if (T < S.viewT0 + w * 0.05 || T > S.viewT0 + w * 0.95) S.viewT0 = T - w / 2;
+}
+function togglePlay() {
+  if (!S.loaded) return;
+  if (S.hasVideo && S.videoDur) {
+    if (videoEl.paused) {
+      const cs = vStart(), ce = vStart() + S.videoDur * 1000;
+      if (S.playhead >= ce - 40) { toast('Hier gibt es kein Video mehr.'); return; }
+      if (S.playhead < cs) seek(cs, { ensure: true });
+      videoEl.playbackRate = S.rate;
+      videoEl.play().catch(err => toast('Video lässt sich nicht abspielen: ' + err.message));
+    } else videoEl.pause();
+  } else {
+    S.playing = !S.playing; S.lastTick = performance.now();
+    if (S.playhead >= S.duration) S.playhead = 0;
+  }
+  updatePlayBtn();
+}
+function pausePlayback() { if (S.hasVideo && S.videoDur) { if (!videoEl.paused) videoEl.pause(); } else S.playing = false; updatePlayBtn(); }
+function step(dir, big) { pausePlayback(); seek(S.playhead + dir * (big ? 1000 : FRAME_MS), { ensure: true }); }
+function updatePlayBtn() { $('#playBtn').textContent = isPlaying() ? 'Pause' : 'Abspielen'; }
+function updateVideoMsg() {
+  const m = $('#videoMsg');
+  let msg = '';
+  if (!S.hasVideo) msg = 'Kein Video geladen';
+  else if (S.videoDur && !covers(S.playhead)) msg = 'Kein Videobild an dieser Stelle';
+  m.textContent = msg; m.hidden = !msg;
+}
+videoEl.addEventListener('loadedmetadata', () => {
+  S.videoDur = videoEl.duration || 0;
+  seek(S.playhead); renderSync(); updateVideoMsg();
+});
+videoEl.addEventListener('error', () => {
+  if (!S.hasVideo) return;
+  showBanner('Dieses Video kann der Browser nicht abspielen. Öffne den Video-Labeler am besten in Safari.', [['OK', hideBanner]]);
+});
+videoEl.addEventListener('play', updatePlayBtn);
+videoEl.addEventListener('pause', () => { if (!S.drag) S.playhead = clamp(tFromVideo(videoEl.currentTime), 0, S.duration); updatePlayBtn(); S.dirty = true; });
+
+// ---------- Bearbeiten ----------
+function snapshot() { return { tracks: structuredClone(S.tracks), offsetMs: S.offsetMs }; }
+function pushHistory() { S.history.push(snapshot()); if (S.history.length > 400) S.history.shift(); S.future = []; }
+function restore(sn) {
+  const keepFrame = S.hasVideo && S.videoDur ? videoEl.currentTime : null;
+  S.tracks = sn.tracks; S.offsetMs = sn.offsetMs;
+  if (keepFrame != null) S.playhead = clamp(tFromVideo(keepFrame), 0, S.duration);
+  afterChange();
+}
+function undo() { if (!S.history.length) { toast('Nichts zum Rückgängigmachen'); return; } S.future.push(snapshot()); restore(S.history.pop()); }
+function redo() { if (!S.future.length) { toast('Nichts zum Wiederholen'); return; } S.history.push(snapshot()); restore(S.future.pop()); }
+function afterChange() {
+  S.unsaved = true; saveDraft(); updateSaveState(); S.curKey = ''; renderSync(); S.dirty = true;
+}
+function setActive(level) {
+  if (!S.levels.includes(level) || level === S.active) return;
+  S.active = level; S.curKey = ''; renderPalette(); S.dirty = true;
+}
+// Eine Jagdphase, die in eine leere Stelle gesetzt wird, endet automatisch mit der Jagd- bzw. Spielsequenz
+function clipToSequence(lvl, j) {
+  if (lvl !== 'hunt_phase') return;
+  const seqLevel = S.levels.includes('activity') ? 'activity' : (S.levels.includes('behavior') ? 'behavior' : null);
+  if (!seqLevel) return;
+  const a = S.tracks[lvl], g = a[j], seqArr = S.tracks[seqLevel];
+  const seq = seqArr[idxAt(seqArr, clamp(S.playhead, g.s, g.e - 1))];
+  if (!seq || !SEQ_LABELS.has(seq.label)) {
+    toast('Hinweis: Jagdphasen gehören in eine Jagd oder ein Spiel. Setz in der Aktivität zuerst „Jagdverhalten“ oder „Spielen“.', 6000);
+    return;
+  }
+  if (g.e > seq.e + 0.5) { a.splice(j + 1, 0, { s: seq.e, e: g.e, label: null, unsure: false, huntId: null }); g.e = seq.e; }
+  if (g.s < seq.s - 0.5) { a.splice(j, 0, { s: g.s, e: seq.s, label: null, unsure: false, huntId: null }); g.s = seq.s; }
+}
+function relabel(label) {
+  const lvl = S.active, a = S.tracks[lvl], i = curIndex();
+  if (label == null && GAPFREE.has(lvl)) return;
+  if (a[i].label === label) return;
+  pushHistory();
+  const wasEmpty = a[i].label == null;
+  a[i].label = label; a[i].huntId = null;
+  if (label == null) a[i].unsure = false;
+  else if (wasEmpty) clipToSequence(lvl, i);
+  S.tracks[lvl] = mergeSame(a);
+  afterChange();
+}
+function splitAt(T = S.playhead, silent = false) {
+  const lvl = S.active, a = S.tracks[lvl], i = curIndex(lvl, T), g = a[i];
+  if (T - g.s < MIN_MS || g.e - T < MIN_MS) { if (!silent) toast('Zu nah an einer Grenze zum Teilen'); return -1; }
+  a.splice(i, 1, { ...g, e: T }, { ...g, s: T });
+  return i + 1;
+}
+function doSplit() {
+  const lvl = S.active, a = S.tracks[lvl], i = curIndex(), g = a[i], T = S.playhead;
+  if (T - g.s < MIN_MS || g.e - T < MIN_MS) { toast('Zu nah an einer Grenze zum Teilen'); return; }
+  pushHistory(); splitAt(T, true); afterChange();
+  toast('Geteilt. Wähl jetzt ein Label für den rechten Teil.');
+}
+function fromHere(label) {
+  const lvl = S.active;
+  if (label == null && GAPFREE.has(lvl)) return;
+  const a = S.tracks[lvl], i = curIndex(), g = a[i], T = S.playhead;
+  if (g.label === label) return;
+  pushHistory();
+  let j = i;
+  if (T - g.s >= MIN_MS && g.e - T >= MIN_MS) { a.splice(i, 1, { ...g, e: T }, { ...g, s: T }); j = i + 1; }
+  const wasEmpty = a[j].label == null;
+  a[j].label = label; a[j].huntId = null;
+  if (label == null) a[j].unsure = false;
+  else if (wasEmpty) clipToSequence(lvl, j);
+  S.tracks[lvl] = mergeSame(a);
+  afterChange();
+}
+function boundaryToPlayhead() {
+  const lvl = S.active, a = S.tracks[lvl], T = S.playhead;
+  if (a.length < 2) { toast('Diese Spur hat keine Grenze'); return; }
+  let best = -1, bd = Infinity;
+  for (let j = 1; j < a.length; j++) { const d = Math.abs(a[j].s - T); if (d < bd) { bd = d; best = j; } }
+  if (bd > 15000) { toast('Keine Grenze in der Nähe (15 s)'); return; }
+  const nT = clamp(T, a[best - 1].s + MIN_MS, a[best].e - MIN_MS);
+  if (Math.abs(nT - a[best].s) < 0.5) return;
+  pushHistory();
+  a[best - 1].e = nT; a[best].s = nT;
+  if (Math.abs(nT - T) > 1) toast('Grenze nur bis zur nächsten Grenze verschoben');
+  afterChange();
+}
+function jumpBoundary(dir) {
+  const a = S.tracks[S.active], T = S.playhead; let target = null;
+  if (dir > 0) { for (let j = 1; j < a.length; j++) if (a[j].s > T + 1) { target = a[j].s; break; } }
+  else { for (let j = a.length - 1; j >= 1; j--) if (a[j].s < T - 1) { target = a[j].s; break; } }
+  if (target == null) { toast(dir > 0 ? 'Keine weitere Grenze' : 'Keine vorige Grenze'); return; }
+  pausePlayback(); seek(target, { ensure: true });
+}
+function deleteCurrent() {
+  const lvl = S.active, a = S.tracks[lvl], i = curIndex();
+  if (a.length < 2) return;
+  pushHistory();
+  if (i > 0) { a[i - 1].e = a[i].e; a.splice(i, 1); } else { a[1].s = a[0].s; a.splice(0, 1); }
+  S.tracks[lvl] = mergeSame(a);
+  afterChange();
+}
+function toggleUnsure() {
+  const lvl = S.active, a = S.tracks[lvl], i = curIndex();
+  if (a[i].label == null) return;
+  pushHistory(); a[i].unsure = !a[i].unsure; S.tracks[lvl] = mergeSame(a); afterChange();
+}
+
+// ---------- Synchronisierung ----------
+function startSyncPick() {
+  if (!S.hasVideo || !S.videoDur) { toast('Dafür braucht es ein Video'); return; }
+  if (S.syncPick) { S.syncPick = null; renderSync(); S.dirty = true; return; }
+  pausePlayback();
+  S.syncPick = { videoT: tFromVideo(videoEl.currentTime) };
+  renderSync(); S.dirty = true;
+  toast('Jetzt den passenden Ausschlag in den Sensorkurven anklicken (Esc bricht ab)', 6000);
+}
+function applySync(Ts) {
+  const Tv = S.syncPick.videoT;
+  pushHistory();
+  S.offsetMs += Ts - Tv; S.syncPick = null;
+  seek(Ts, { ensure: true });
+  afterChange();
+  toast('Synchronisiert. Versatz: ' + fmtSigned(S.offsetMs));
+}
+function nudgeOffset(d) {
+  pushHistory();
+  S.offsetMs += d;
+  if (S.hasVideo && S.videoDur) S.playhead = clamp(tFromVideo(videoEl.currentTime), 0, S.duration);
+  afterChange();
+}
+
+// ---------- Speichern ----------
+function buildExport() {
+  const seqLevel = S.levels.includes('activity') ? 'activity' : (S.levels.includes('behavior') ? 'behavior' : null);
+  let maxId = 0;
+  for (const l of S.levels) for (const arr of [S.tracks[l], S.original[l]]) for (const g of arr) if (g.huntId != null) maxId = Math.max(maxId, g.huntId);
+  if (seqLevel) for (const g of S.tracks[seqLevel]) {
+    if (SEQ_LABELS.has(g.label)) { if (g.huntId == null) g.huntId = ++maxId; } else g.huntId = null;
+  }
+  const warn = { phaseOutside: 0, gaps: 0 };
+  const rows = [];
+  const levelRank = l => { const i = S.levels.indexOf(l); return i < 0 ? 99 : i; };
+  for (const l of S.levels) {
+    for (const g of S.tracks[l]) {
+      if (g.label == null) { if (GAPFREE.has(l)) warn.gaps++; continue; }
+      let hid = '';
+      if (l === seqLevel && SEQ_LABELS.has(g.label)) hid = g.huntId;
+      else if (l === 'hunt_phase' && seqLevel) {
+        const seq = S.tracks[seqLevel][idxAt(S.tracks[seqLevel], (g.s + g.e) / 2)];
+        if (seq && SEQ_LABELS.has(seq.label)) hid = seq.huntId; else warn.phaseOutside++;
+      }
+      const s = Math.round(g.s), e = Math.round(g.e);
+      if (e <= s) continue;
+      rows.push({ level: l, label: g.label, s, e, hid, unsure: g.unsure ? 1 : 0 });
+    }
+  }
+  for (const g of S.passthrough) {
+    const s = Math.round(g.s), e = Math.round(g.e);
+    if (e > s) rows.push({ level: g.level, label: g.label ?? '', s, e, hid: g.huntId ?? '', unsure: g.unsure ? 1 : 0 });
+  }
+  rows.sort((a, b) => a.s - b.s || levelRank(a.level) - levelRank(b.level));
+  const csv = ['level,label,start_ms,end_ms,duration_ms,hunt_id,unsure']
+    .concat(rows.map(r => [r.level, r.label, r.s, r.e, r.e - r.s, r.hid, r.unsure].join(','))).join('\n') + '\n';
+  const sync = {
+    session_id: S.sessionId,
+    label_schema_version: S.meta.label_schema_version ?? null,
+    source: 'video_review',
+    time_base: 'Alle Zeiten in labels_video.csv sind Sensorzeit (t_ms der imu.csv).',
+    video_file: S.videoName || null,
+    video_start_ms_app: S.videoStartMs,
+    video_offset_ms: Math.round(S.offsetMs),
+    video_start_ms_effective: Math.round(vStart()),
+    reviewed_at: new Date().toISOString(),
+    tool: TOOL,
+  };
+  return { csv, json: JSON.stringify(sync, null, 2) + '\n', warn };
+}
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+}
+function exportFiles() {
+  if (!S.loaded) return;
+  const { csv, json, warn } = buildExport();
+  download(S.sessionId + '_labels_video.csv', csv, 'text/csv');
+  setTimeout(() => download(S.sessionId + '_video_sync.json', json, 'application/json'), 400);
+  S.unsaved = false; S.savedOnce = true; saveDraft(); updateSaveState();
+  let msg = 'Gespeichert im Download-Ordner. Leg beide Dateien in den Session-Ordner.';
+  if (warn.phaseOutside) msg += ' Hinweis: ' + warn.phaseOutside + ' Jagdphase(n) liegen außerhalb von Jagd oder Spiel.';
+  if (warn.gaps) msg += ' Hinweis: ' + warn.gaps + ' Lücke(n) in Haltung, Aktivität oder Kopf.';
+  toast(msg, 8000);
+}
+function updateSaveState() {
+  const el = $('#saveState');
+  if (S.unsaved) { el.textContent = 'Ungespeichert · Entwurf im Browser gesichert'; el.className = 'unsaved'; }
+  else { el.textContent = S.savedOnce ? 'Gespeichert' : 'Keine Änderungen'; el.className = ''; }
+}
+
+// ---------- Seitenleiste ----------
+function renderAll() { renderPalette(); renderCurrent(); renderSync(); updateSaveState(); updatePlayBtn(); }
+function renderCurrent() {
+  const lvl = S.active, a = S.tracks[lvl]; if (!a) return;
+  const g = a[curIndex()], o = S.original[lvl][idxAt(S.original[lvl], S.playhead)];
+  const col = colorOf(lvl, g.label);
+  const differs = o && (o.label !== g.label || Math.abs(o.s - g.s) > 0.5 || Math.abs(o.e - g.e) > 0.5);
+  $('#curPanel').innerHTML =
+    `<h3>${esc(LEVEL_TITLES[lvl] || lvl)} am Playhead</h3>` +
+    `<div class="lab">${col ? `<span class="sw" style="background:${col}"></span>` : ''}${esc(displayOf(lvl, g.label))}${g.unsure ? ' <span class="muted" style="font-weight:400;font-size:12px">unsicher</span>' : ''}</div>` +
+    `<div class="times">${fmt(g.s)} bis ${fmt(g.e)} · ${fmtSec(g.e - g.s)}</div>` +
+    (differs ? `<div class="live">Live-Label hier: <b>${esc(displayOf(lvl, o.label))}</b> (${fmt(o.s)} bis ${fmt(o.e)})</div>` : `<div class="live">Wie live gelabelt</div>`) +
+    `<label><input type="checkbox" id="unsureCb" ${g.unsure ? 'checked' : ''} ${g.label == null ? 'disabled' : ''}> Unsicher <kbd>U</kbd></label>` +
+    `<div class="acts"><button data-act="split">Teilen <kbd>S</kbd></button><button data-act="boundary">Grenze hierher <kbd>B</kbd></button><button data-act="delete">Löschen <kbd>⌫</kbd></button></div>`;
+  highlightPalette(g.label);
+}
+$('#curPanel').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  ({ split: doSplit, boundary: boundaryToPlayhead, delete: deleteCurrent })[b.dataset.act]();
+});
+$('#curPanel').addEventListener('change', e => { if (e.target.id === 'unsureCb') { toggleUnsure(); e.target.blur(); } });
+
+function renderPalette() {
+  const lvl = S.active; if (!lvl) return;
+  const keys = orderedKeys(lvl), groups = new Map();
+  for (const k of keys) { const g = groupOf(lvl, k) || '_'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(k); }
+  const gs = [...groups.keys()].sort((a, b) => GROUP_ORDER.indexOf(a) - GROUP_ORDER.indexOf(b));
+  let html = '';
+  for (const g of gs) {
+    html += `<div class="pgroup">${g !== '_' && gs.length > 1 ? `<div class="ptitle">${esc(GROUP_TITLES[g] || g)}</div>` : ''}<div class="pbtns">` +
+      groups.get(g).map(k => `<button class="lbl" data-label="${esc(k)}" style="--c:${colorOf(lvl, k)}"><span class="dot"></span>${esc(titleOf(lvl, k))}</button>`).join('') +
+      `</div></div>`;
+  }
+  if (!GAPFREE.has(lvl)) html += `<div class="pgroup"><div class="pbtns"><button class="lbl empty" data-label="" style="--c:#8E8E93">Leer (kein Label)</button></div></div>`;
+  $('#palette').innerHTML = html;
+  $('#paletteTitle').textContent = 'Labels: ' + (LEVEL_TITLES[lvl] || lvl);
+  S.curKey = '';
+}
+function highlightPalette(label) {
+  for (const b of document.querySelectorAll('#palette button.lbl')) b.classList.toggle('cur', (b.dataset.label || null) === (label ?? null));
+}
+$('#palette').addEventListener('click', e => {
+  const b = e.target.closest('button.lbl'); if (!b) return;
+  const label = b.dataset.label || null;
+  if (e.shiftKey || S.mode === 'from') fromHere(label); else relabel(label);
+});
+$('#modeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  S.mode = b.dataset.mode;
+  for (const x of $('#modeSeg').children) x.classList.toggle('on', x === b);
+});
+
+function renderSync() {
+  if (!S.loaded) return;
+  const syncEvents = S.events.filter(e => e.event === 'sync_marker');
+  $('#syncPanel').innerHTML =
+    `<h3>Synchronisierung</h3>` +
+    (S.hasVideo
+      ? `<div class="kv"><span>Videostart laut App</span><b>${fmt(S.videoStartMs)}</b></div>` +
+        `<div class="kv"><span>Feinversatz</span><b>${fmtSigned(S.offsetMs)}</b></div>` +
+        `<div class="kv"><span>Video</span><b>${S.videoDur ? fmt(vStart()) + ' bis ' + fmt(vStart() + S.videoDur * 1000) : 'lädt …'}</b></div>` +
+        `<div class="btnrow"><button data-off="-100">−100 ms</button><button data-off="${-FRAME_MS}">−1 Bild</button><button data-off="${FRAME_MS}">+1 Bild</button><button data-off="100">+100 ms</button></div>` +
+        `<div class="btnrow"><button id="syncBtn" class="${S.syncPick ? 'active' : ''}">${S.syncPick ? 'Ausschlag anklicken … (Esc)' : 'Sync-Punkt setzen'}</button>` +
+        (S.offsetMs ? `<button data-off="reset">Zurücksetzen</button>` : '') +
+        (syncEvents.length ? `<button id="toSync">Zum Sync-Marker</button>` : '') + `</div>` +
+        `<p class="hint">Video an einer gut sichtbaren Stelle anhalten (Tap ans Halsband, Sprung, Schütteln), „Sync-Punkt setzen“ klicken und dann den passenden Ausschlag in den Sensorkurven anklicken.${syncEvents.length ? '' : ' In dieser Session gibt es keinen Sync-Marker.'}</p>`
+      : `<p class="hint">Kein Video geladen.</p>`);
+}
+$('#syncPanel').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'syncBtn') startSyncPick();
+  else if (b.id === 'toSync') { const ev = S.events.find(x => x.event === 'sync_marker' && x.t > S.playhead + 50) || S.events.find(x => x.event === 'sync_marker'); pausePlayback(); seek(ev.t, { ensure: true }); }
+  else if (b.dataset.off === 'reset') nudgeOffset(-S.offsetMs);
+  else if (b.dataset.off) nudgeOffset(+b.dataset.off);
+});
+
+// ---------- Zeitleiste zeichnen ----------
+const tracksTop = () => L.ruler + 4;
+const sensorsTop = () => tracksTop() + S.levels.length * (L.trackH + L.trackGap) + 6;
+function getView() {
+  const plotW = Math.max(60, W - L.gutter - L.right);
+  if (S.windowMs === 'all') return { T0: 0, w: S.duration, plotW };
+  return { T0: S.viewT0, w: S.windowMs, plotW };
+}
+const xOf = T => L.gutter + (T - S.v.T0) / S.v.w * S.v.plotW;
+const tOf = x => S.v.T0 + (x - L.gutter) / S.v.plotW * S.v.w;
+
+function resize() {
+  if (!S.loaded) return;
+  dpr = window.devicePixelRatio || 1;
+  W = Math.floor($('#timeline').clientWidth);
+  H = sensorsTop() + 2 * (L.sensorH + L.sensorGap);
+  for (const [cv, h] of [[tl, H], [ov, 26]]) { cv.style.width = W + 'px'; cv.style.height = h + 'px'; cv.width = W * dpr; cv.height = h * dpr; }
+  S.v = getView();
+  S.dirty = true;
+}
+let hatch = null;
+function getHatch() {
+  if (hatch) return hatch;
+  const c = document.createElement('canvas'); c.width = c.height = 8;
+  const x = c.getContext('2d'); x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(-2, 10); x.lineTo(10, -2); x.moveTo(6, 10); x.lineTo(10, 6); x.moveTo(-2, 2); x.lineTo(2, -2); x.stroke();
+  hatch = ctx.createPattern(c, 'repeat'); return hatch;
+}
+function ellipsize(c, text, maxW) {
+  if (c.measureText(text).width <= maxW) return text;
+  let lo = 0, hi = text.length;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (c.measureText(text.slice(0, m) + '…').width <= maxW) lo = m; else hi = m - 1; }
+  return lo > 0 ? text.slice(0, lo) + '…' : '';
+}
+function niceStep(msPerPx) {
+  const steps = [100, 200, 500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000, 600000];
+  for (const s of steps) if (s / msPerPx >= 80) return s;
+  return steps[steps.length - 1];
+}
+
+function draw() {
+  S.v = getView();
+  const { T0, w, plotW } = S.v, T1 = T0 + w, x0 = L.gutter, x1 = x0 + plotW;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.textBaseline = 'middle';
+  const font = (sz, wt = 400) => `${wt} ${sz}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`;
+
+  // Raster und Lineal
+  const stepMs = niceStep(w / plotW);
+  ctx.font = font(11); ctx.fillStyle = C.muted;
+  for (let t = Math.ceil(T0 / stepMs) * stepMs; t <= T1; t += stepMs) {
+    const x = Math.round(xOf(t)) + 0.5;
+    ctx.fillStyle = C.grid; ctx.fillRect(x - 0.5, L.ruler - 6, 1, H - L.ruler + 6);
+    if (t >= 0 && t <= S.duration) { ctx.fillStyle = C.muted; ctx.fillText(fmt(t, stepMs < 1000), x + 4, L.ruler / 2); }
+  }
+
+  // Spuren
+  const tt = tracksTop(), activeIdx = curIndex();
+  S.levels.forEach((lvl, li) => {
+    const y0 = tt + li * (L.trackH + L.trackGap), h = L.trackH;
+    ctx.fillStyle = lvl === S.active ? C.trackActive : (li % 2 ? C.trackAlt : C.trackBg);
+    ctx.fillRect(x0, y0, plotW, h);
+    const a = S.tracks[lvl];
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, plotW, h); ctx.clip();
+    for (let i = firstVisible(a, T0); i < a.length && a[i].s < T1; i++) {
+      const g = a[i], xa = Math.max(x0, xOf(g.s)), xb = Math.min(x1, xOf(g.e));
+      if (xb - xa < 0.3) continue;
+      if (g.label != null) {
+        const col = colorOf(lvl, g.label), faint = lvl === 'head' && g.label === 'neutral';
+        ctx.globalAlpha = faint ? 0.28 : 0.92; ctx.fillStyle = col; ctx.fillRect(xa, y0 + 2, xb - xa, h - 4); ctx.globalAlpha = 1;
+        if (g.unsure) { ctx.fillStyle = getHatch(); ctx.fillRect(xa, y0 + 2, xb - xa, h - 4); }
+        if (xb - xa > 18) {
+          ctx.font = font(11, 500); ctx.fillStyle = faint ? C.text : textOn(col);
+          ctx.fillText(ellipsize(ctx, displayOf(lvl, g.label) + (g.unsure ? ' ?' : ''), xb - xa - 8), xa + 4, y0 + h / 2 + 0.5);
+        }
+      }
+      if (i > 0 && g.s >= T0) { ctx.fillStyle = C.sep; ctx.fillRect(Math.round(xOf(g.s)) - 1, y0, 2, h); }
+      if (lvl === S.active && i === activeIdx) {
+        ctx.strokeStyle = C.text; ctx.lineWidth = 2; ctx.strokeRect(xa + 1, y0 + 1, xb - xa - 2, h - 2);
+      }
+    }
+    // Grenzen der Live-Labels als kleine Markierung unten
+    const o = S.original[lvl]; ctx.fillStyle = C.muted;
+    for (let i = Math.max(1, firstVisible(o, T0)); i < o.length && o[i].s <= T1; i++) {
+      const x = Math.round(xOf(o[i].s)); ctx.beginPath(); ctx.moveTo(x - 3, y0 + h); ctx.lineTo(x + 3, y0 + h); ctx.lineTo(x, y0 + h - 5); ctx.fill();
+    }
+    ctx.restore();
+  });
+
+  // Sensorkurven
+  const st = sensorsTop(), imu = S.imu;
+  const plots = [
+    { title: 'Beschleunigung', unit: 'm/s²', axes: imu.a, mag: imu.am, min: 1.5 },
+    { title: 'Drehrate', unit: 'rad/s', axes: imu.g, mag: imu.gm, min: 0.8 },
+  ];
+  let i0 = 0, i1 = imu.n - 1;
+  { let lo = 0, hi = imu.n; while (lo < hi) { const m = (lo + hi) >> 1; if (imu.t[m] < T0) lo = m + 1; else hi = m; } i0 = Math.max(0, lo - 1); }
+  { let lo = 0, hi = imu.n; while (lo < hi) { const m = (lo + hi) >> 1; if (imu.t[m] <= T1) lo = m + 1; else hi = m; } i1 = Math.min(imu.n - 1, lo); }
+  plots.forEach((p, pi) => {
+    const y0 = st + pi * (L.sensorH + L.sensorGap), h = L.sensorH;
+    ctx.fillStyle = pi % 2 ? C.trackAlt : C.trackBg; ctx.fillRect(x0, y0, plotW, h);
+    const series = S.sensorMode === 'mag' ? [p.mag] : p.axes;
+    let mx = 0; for (const arr of series) for (let i = i0; i <= i1; i++) { const v = Math.abs(arr[i]); if (v > mx) mx = v; }
+    const scale = Math.max(mx * 1.1, p.min);
+    const yMap = S.sensorMode === 'mag' ? v => y0 + h - 3 - v / scale * (h - 6) : v => y0 + h / 2 - v / scale * (h / 2 - 3);
+    ctx.fillStyle = C.grid; ctx.fillRect(x0, S.sensorMode === 'mag' ? y0 + h - 3 : y0 + h / 2, plotW, 1);
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, plotW, h); ctx.clip();
+    ctx.lineWidth = 1.2; ctx.lineJoin = 'round';
+    series.forEach((arr, k) => {
+      ctx.strokeStyle = S.sensorMode === 'mag' ? C.text : AXIS_COLORS[k]; ctx.beginPath();
+      if (i1 - i0 > plotW * 2) {
+        let col = -1, mn = 0, mxx = 0;
+        for (let i = i0; i <= i1; i++) {
+          const px = Math.floor(xOf(imu.t[i])), v = arr[i];
+          if (px !== col) { if (col >= 0) { ctx.moveTo(col + 0.5, yMap(mn)); ctx.lineTo(col + 0.5, yMap(mxx) - 0.5); } col = px; mn = mxx = v; }
+          else { if (v < mn) mn = v; if (v > mxx) mxx = v; }
+        }
+        if (col >= 0) { ctx.moveTo(col + 0.5, yMap(mn)); ctx.lineTo(col + 0.5, yMap(mxx) - 0.5); }
+      } else {
+        for (let i = i0; i <= i1; i++) { const X = xOf(imu.t[i]), Y = yMap(arr[i]); if (i === i0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y); }
+      }
+      ctx.stroke();
+    });
+    ctx.restore();
+    p.y0 = y0; p.scale = scale;
+  });
+
+  // Bereiche ohne Video
+  if (S.hasVideo && S.videoDur) {
+    const cs = xOf(vStart()), ce = xOf(vStart() + S.videoDur * 1000);
+    ctx.fillStyle = C.shade;
+    if (cs > x0) ctx.fillRect(x0, 0, Math.min(cs, x1) - x0, H);
+    if (ce < x1) ctx.fillRect(Math.max(ce, x0), 0, x1 - Math.max(ce, x0), H);
+  }
+
+  // Ereignisse
+  ctx.font = font(10, 500);
+  for (const ev of S.events) {
+    if (ev.t < T0 || ev.t > T1) continue;
+    const x = Math.round(xOf(ev.t)) + 0.5, name = EVENT_NAMES[ev.event] || ev.event;
+    ctx.strokeStyle = ev.event === 'sync_marker' ? C.accent : C.muted; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, L.ruler); ctx.lineTo(x, H); ctx.stroke(); ctx.setLineDash([]);
+    const tw = ctx.measureText(name).width + 8;
+    ctx.fillStyle = ev.event === 'sync_marker' ? C.accent : C.muted; ctx.fillRect(x, 2, tw, 14);
+    ctx.fillStyle = '#fff'; ctx.fillText(name, x + 4, 9.5);
+  }
+
+  // Sync-Auswahl
+  if (S.syncPick) {
+    const x = Math.round(xOf(S.syncPick.videoT)) + 0.5;
+    ctx.strokeStyle = C.accent; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(x, L.ruler); ctx.lineTo(x, H); ctx.stroke(); ctx.setLineDash([]);
+    if (S.hoverX != null && S.hoverX > x0) {
+      ctx.strokeStyle = C.accent; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(S.hoverX + 0.5, L.ruler); ctx.lineTo(S.hoverX + 0.5, H); ctx.stroke();
+    }
+  }
+
+  // Playhead
+  const px = Math.round(xOf(S.playhead)) + 0.5;
+  if (px >= x0 && px <= x1) {
+    ctx.strokeStyle = C.playhead; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px, 4); ctx.lineTo(px, H); ctx.stroke();
+    ctx.fillStyle = C.playhead; ctx.beginPath(); ctx.moveTo(px - 6, 2); ctx.lineTo(px + 6, 2); ctx.lineTo(px, 10); ctx.fill();
+  }
+
+  // Zeit beim Ziehen einer Grenze
+  if (S.drag && S.drag.type === 'boundary' && S.drag.moved) {
+    const label = fmt(S.playhead); ctx.font = font(11, 600);
+    const tw = ctx.measureText(label).width + 10, bx = clamp(px + 8, x0, x1 - tw);
+    ctx.fillStyle = C.text; ctx.fillRect(bx, L.ruler + 2, tw, 16); ctx.fillStyle = C.panel; ctx.fillText(label, bx + 5, L.ruler + 10.5);
+  }
+
+  // Linke Spalte mit Namen
+  ctx.fillStyle = C.panel; ctx.fillRect(0, 0, x0 - 1, H);
+  ctx.fillStyle = C.border; ctx.fillRect(x0 - 1, 0, 1, H);
+  S.levels.forEach((lvl, li) => {
+    const y0 = tt + li * (L.trackH + L.trackGap), act = lvl === S.active;
+    if (act) { ctx.fillStyle = C.accent; ctx.fillRect(0, y0 + 3, 3, L.trackH - 6); }
+    ctx.font = font(12, act ? 600 : 400); ctx.fillStyle = act ? C.text : C.muted;
+    ctx.fillText((li + 1) + '  ' + (LEVEL_TITLES[lvl] || lvl), 12, y0 + L.trackH / 2);
+  });
+  plots.forEach(p => {
+    ctx.font = font(12); ctx.fillStyle = C.muted; ctx.fillText(p.title, 12, p.y0 + 14);
+    ctx.font = font(10); ctx.fillText((S.sensorMode === 'mag' ? '0 bis ' : '±') + p.scale.toFixed(1) + ' ' + p.unit, 12, p.y0 + 30);
+    if (S.sensorMode === 'axes') ['x', 'y', 'z'].forEach((n, k) => { ctx.fillStyle = AXIS_COLORS[k]; ctx.font = font(11, 600); ctx.fillText(n, 12 + k * 14, p.y0 + 48); });
+  });
+
+  drawOverview();
+}
+
+function drawOverview() {
+  const w = W, h = 26, pad = 8, pw = w - pad * 2, xo = T => pad + T / S.duration * pw;
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.clearRect(0, 0, w, h);
+  octx.fillStyle = C.trackBg; octx.fillRect(pad, 3, pw, 14);
+  const lvl = S.levels.includes('activity') ? 'activity' : S.active;
+  for (const g of S.tracks[lvl]) {
+    if (g.label == null || (lvl === 'activity' && g.label === 'none')) continue;
+    octx.fillStyle = colorOf(lvl, g.label); octx.fillRect(xo(g.s), 3, Math.max(1, xo(g.e) - xo(g.s)), 14);
+  }
+  if (S.hasVideo && S.videoDur) { octx.fillStyle = '#2FA84F'; octx.fillRect(xo(vStart()), 19, Math.max(1, xo(vStart() + S.videoDur * 1000) - xo(vStart())), 3); }
+  const v = S.v; octx.strokeStyle = C.text; octx.lineWidth = 1;
+  octx.strokeRect(xo(Math.max(0, v.T0)) + 0.5, 1.5, Math.max(3, xo(Math.min(S.duration, v.T0 + v.w)) - xo(Math.max(0, v.T0))), 22);
+  octx.fillStyle = C.playhead; octx.fillRect(Math.round(xo(S.playhead)) - 1, 0, 2, h);
+}
+
+// ---------- Maus ----------
+function hitTest(x, y) {
+  if (y < L.ruler) return { zone: x < L.gutter ? 'gutter' : 'ruler' };
+  const tt = tracksTop();
+  for (let i = 0; i < S.levels.length; i++) {
+    const y0 = tt + i * (L.trackH + L.trackGap);
+    if (y >= y0 && y < y0 + L.trackH + L.trackGap) {
+      const lvl = S.levels[i];
+      if (x < L.gutter) return { zone: 'gutter', level: lvl };
+      return { zone: 'track', level: lvl, boundary: boundaryNear(lvl, x) };
+    }
+  }
+  return { zone: x < L.gutter ? 'gutter' : 'sensor' };
+}
+function boundaryNear(lvl, x) {
+  const a = S.tracks[lvl], i = idxAt(a, tOf(x)); let best = -1, bd = 6;
+  for (const j of [i, i + 1]) { if (j <= 0 || j >= a.length) continue; const d = Math.abs(xOf(a[j].s) - x); if (d < bd) { bd = d; best = j; } }
+  return best;
+}
+function localX(e, el) { return e.clientX - el.getBoundingClientRect().left; }
+tl.addEventListener('mousedown', e => {
+  if (!S.loaded || e.button !== 0) return;
+  e.preventDefault();
+  const x = localX(e, tl), y = e.clientY - tl.getBoundingClientRect().top, h = hitTest(x, y);
+  if (h.zone === 'gutter') { if (h.level) setActive(h.level); return; }
+  const T = tOf(x);
+  if (S.syncPick) { applySync(T); return; }
+  if (h.zone === 'track') {
+    setActive(h.level);
+    if (h.boundary > 0) {
+      pausePlayback();
+      const snaps = [S.playhead];
+      for (const l of S.levels) if (l !== h.level) for (let j = 1; j < S.tracks[l].length; j++) snaps.push(S.tracks[l][j].s);
+      for (const ev of S.events) snaps.push(ev.t);
+      S.drag = { type: 'boundary', level: h.level, j: h.boundary, moved: false, snaps };
+      return;
+    }
+  }
+  seek(T); S.drag = { type: 'scrub' };
+});
+window.addEventListener('mousemove', e => {
+  if (!S.loaded) return;
+  if (!S.drag) {
+    if (e.target === tl) {
+      const x = localX(e, tl), y = e.clientY - tl.getBoundingClientRect().top, h = hitTest(x, y);
+      tl.style.cursor = S.syncPick ? 'crosshair' : (h.zone === 'track' && h.boundary > 0) ? 'col-resize' : h.zone === 'gutter' ? 'pointer' : 'default';
+      if (S.syncPick) { S.hoverX = x; S.dirty = true; }
+    }
+    return;
+  }
+  if (S.drag.type === 'scrub') seek(tOf(localX(e, tl)));
+  else if (S.drag.type === 'overview') seekOverview(e);
+  else if (S.drag.type === 'boundary') {
+    const d = S.drag, a = S.tracks[d.level], j = d.j, x = localX(e, tl);
+    let T = tOf(x);
+    if (!e.altKey) { let best = null, bd = 6; for (const sT of d.snaps) { const dd = Math.abs(xOf(sT) - x); if (dd < bd) { bd = dd; best = sT; } } if (best != null) T = best; }
+    T = clamp(T, a[j - 1].s + MIN_MS, a[j].e - MIN_MS);
+    if (!d.moved) { if (Math.abs(T - a[j].s) < 0.5) return; pushHistory(); d.moved = true; }
+    a[j - 1].e = T; a[j].s = T;
+    seek(T);
+  }
+});
+window.addEventListener('mouseup', () => {
+  if (!S.drag) return;
+  const d = S.drag; S.drag = null;
+  if (d.type === 'boundary' && d.moved) afterChange();
+  S.dirty = true;
+});
+function seekOverview(e) {
+  const x = localX(e, ov), T = clamp((x - 8) / (W - 16) * S.duration, 0, S.duration);
+  seek(T); if (S.windowMs !== 'all') S.viewT0 = T - S.windowMs / 2;
+}
+ov.addEventListener('mousedown', e => { if (!S.loaded) return; e.preventDefault(); seekOverview(e); S.drag = { type: 'overview' }; });
+tl.addEventListener('wheel', e => {
+  if (!S.loaded) return;
+  e.preventDefault();
+  const v = S.v, x = localX(e, tl);
+  if (e.ctrlKey || e.metaKey) {
+    const cur = S.windowMs === 'all' ? S.duration : S.windowMs;
+    const nw = clamp(cur * Math.exp(e.deltaY * 0.01), 1000, S.duration);
+    const Tm = tOf(x), rel = (x - L.gutter) / v.plotW;
+    S.windowMs = nw; S.viewT0 = Tm - rel * nw;
+    updateZoomLabel();
+  } else {
+    if (S.windowMs === 'all') return;
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    S.viewT0 += d * v.w / v.plotW;
+  }
+  S.dirty = true;
+}, { passive: false });
+tl.addEventListener('mouseleave', () => { if (S.syncPick) { S.hoverX = null; S.dirty = true; } });
+
+// ---------- Zoom ----------
+function setZoom(w) {
+  S.windowMs = w;
+  if (w !== 'all') S.viewT0 = S.playhead - w / 2;
+  updateZoomLabel(); S.dirty = true;
+}
+function zoomStep(dir) {
+  const cur = S.windowMs === 'all' ? S.duration : S.windowMs;
+  if (dir < 0) { const z = ZOOMS.filter(v => v < cur - 1).pop(); if (z) setZoom(z); }
+  else { const z = ZOOMS.find(v => v > cur + 1); if (z && z < S.duration) setZoom(z); else setZoom('all'); }
+}
+function updateZoomLabel() {
+  const w = S.windowMs === 'all' ? S.duration : S.windowMs;
+  $('#zoomLabel').textContent = S.windowMs === 'all' ? 'Alles' : (w < 60000 ? Math.round(w / 1000) + ' s' : (w / 60000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' min');
+}
+
+// ---------- Bedienelemente ----------
+$('#playBtn').onclick = togglePlay;
+$('#prevF').onclick = () => step(-1);
+$('#nextF').onclick = () => step(1);
+$('#prevB').onclick = () => jumpBoundary(-1);
+$('#nextB').onclick = () => jumpBoundary(1);
+$('#zoomIn').onclick = () => zoomStep(-1);
+$('#zoomOut').onclick = () => zoomStep(1);
+$('#zoomAll').onclick = () => setZoom('all');
+$('#rate').onchange = e => { S.rate = +e.target.value; videoEl.playbackRate = S.rate; e.target.blur(); };
+$('#sensorMode').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  S.sensorMode = b.dataset.m; for (const x of $('#sensorMode').children) x.classList.toggle('on', x === b); S.dirty = true;
+});
+$('#exportBtn').onclick = exportFiles;
+$('#helpBtn').onclick = () => $('#help').showModal();
+$('#helpClose').onclick = () => $('#help').close();
+$('#openBtn').onclick = () => $('#pickDir').click();
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
+
+for (const id of ['#pickDir', '#pickFiles']) $(id).addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) loadFiles(f); });
+const drop = $('#drop');
+document.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
+document.addEventListener('drop', async e => {
+  e.preventDefault(); drop.classList.remove('over');
+  const files = await filesFromDrop(e.dataTransfer);
+  if (files.length) loadFiles(files);
+});
+
+document.addEventListener('keydown', e => {
+  if (!S.loaded || $('#help').open) return;
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' && e.target.type !== 'checkbox' || tag === 'select' || tag === 'textarea') return;
+  const k = e.key, mod = e.metaKey || e.ctrlKey;
+  if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+  if (mod && (k === 'y' || k === 'Y')) { e.preventDefault(); redo(); return; }
+  if (mod && (k === 's' || k === 'S')) { e.preventDefault(); exportFiles(); return; }
+  if (mod || e.altKey) return;
+  let handled = true;
+  switch (k) {
+    case ' ': togglePlay(); break;
+    case 'ArrowLeft': step(-1, e.shiftKey); break;
+    case 'ArrowRight': step(1, e.shiftKey); break;
+    case 'ArrowUp': setActive(S.levels[Math.max(0, S.levels.indexOf(S.active) - 1)]); break;
+    case 'ArrowDown': setActive(S.levels[Math.min(S.levels.length - 1, S.levels.indexOf(S.active) + 1)]); break;
+    case ',': case '[': jumpBoundary(-1); break;
+    case '.': case ']': jumpBoundary(1); break;
+    case 'b': case 'B': boundaryToPlayhead(); break;
+    case 's': case 'S': doSplit(); break;
+    case 'u': case 'U': toggleUnsure(); break;
+    case 'Backspace': case 'Delete': deleteCurrent(); break;
+    case '+': case '=': zoomStep(-1); break;
+    case '-': zoomStep(1); break;
+    case '0': setZoom('all'); break;
+    case 'Escape': if (S.syncPick) { S.syncPick = null; renderSync(); S.dirty = true; } break;
+    default:
+      if (/^[1-9]$/.test(k) && S.levels[+k - 1]) setActive(S.levels[+k - 1]); else handled = false;
+  }
+  if (handled) e.preventDefault();
+});
+window.addEventListener('beforeunload', e => { if (S.unsaved) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('resize', resize);
+new ResizeObserver(resize).observe($('#timeline'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); hatch = null; });
+
+// ---------- Hauptschleife ----------
+function loop(now) {
+  if (S.loaded) {
+    if (S.hasVideo && S.videoDur && !videoEl.paused && !S.drag) {
+      S.playhead = clamp(tFromVideo(videoEl.currentTime), 0, S.duration); S.dirty = true;
+      if (S.windowMs !== 'all') S.viewT0 = S.playhead - S.windowMs / 2;
+    } else if (!(S.hasVideo && S.videoDur) && S.playing) {
+      S.playhead = Math.min(S.duration, S.playhead + (now - S.lastTick) * S.rate); S.lastTick = now; S.dirty = true;
+      if (S.windowMs !== 'all') S.viewT0 = S.playhead - S.windowMs / 2;
+      if (S.playhead >= S.duration) { S.playing = false; updatePlayBtn(); }
+    }
+    if (S.dirty) {
+      S.dirty = false;
+      draw();
+      const a = S.tracks[S.active], g = a && a[curIndex()];
+      const oi = S.original[S.active] ? idxAt(S.original[S.active], S.playhead) : -1;
+      const key = S.active + '|' + (g ? g.s + '|' + g.e + '|' + g.label + '|' + g.unsure : '') + '|' + oi;
+      if (key !== S.curKey) { S.curKey = key; renderCurrent(); }
+      const vt = S.hasVideo && S.videoDur ? ` <small>Video ${fmt(videoEl.currentTime * 1000)}</small>` : '';
+      $('#timeNow').innerHTML = fmt(S.playhead) + vt;
+    }
+  }
+  requestAnimationFrame(loop);
+}
+readColors();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
