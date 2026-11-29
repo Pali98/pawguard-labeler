@@ -145,7 +145,7 @@ dialog td:first-child { white-space: nowrap; }
   <div class="drop" id="drop">
     <h1>PawGuard Video-Labeler</h1>
     <p class="sub">Labels am Video nachschärfen</p>
-    <p>Zieh einen Session-Ordner aus der Labeler-App hierher.<br>Darin liegen <code>session.json</code>, <code>labels.csv</code>, <code>imu.csv</code>, <code>events.csv</code> und <code>video.mov</code>.</p>
+    <p>Zieh einen Session-Ordner aus <code>data-collection-/sessions/</code> hierher, zusammen mit dem passenden Video aus Google Drive (<code>PawGuard Videos</code>).<br>Im Ordner liegen <code>session.json</code>, <code>labels.csv</code>, <code>imu.csv</code> und <code>events.csv</code>.</p>
     <div class="row">
       <label class="btn primary">Ordner wählen<input class="vh" type="file" id="pickDir" webkitdirectory></label>
       <label class="btn">Dateien wählen<input class="vh" type="file" id="pickFiles" multiple></label>
@@ -163,6 +163,7 @@ dialog td:first-child { white-space: nowrap; }
     <button id="openChip" hidden title="Zum nächsten offenen Vorschlag (N)"></button>
     <span id="saveState"></span>
     <button id="openBtn" title="Andere Session laden">Session wechseln</button>
+    <button id="whoBtn" title="Wer labelt? Klicken zum Ändern"></button>
     <button id="helpBtn">Tastenkürzel</button>
     <button id="exportBtn" class="primary" title="labels_video.csv und video_sync.json speichern (⌘S)">Speichern</button>
   </header>
@@ -245,7 +246,22 @@ dialog td:first-child { white-space: nowrap; }
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const TOOL = 'PawGuard Video-Labeler 2.2';
+const TOOL = 'PawGuard Video-Labeler 2.3';
+// Wer labelt: steht in video_sync.json ("labeler"), damit klar ist, von wem eine Fassung stammt
+const NAME_KEY = 'pg-video-labeler:name';
+function labelerName(ask) {
+  let n = '';
+  try { n = localStorage.getItem(NAME_KEY) || ''; } catch (e) { /* Speicher nicht verfuegbar */ }
+  if (!n || ask) {
+    const v = prompt('Wer labelt? Dein Name kommt in die Sync-Datei (z. B. alisa oder hanna).', n);
+    if (v && v.trim()) {
+      n = v.trim().toLowerCase().replace(/\s+/g, '-');
+      try { localStorage.setItem(NAME_KEY, n); } catch (e) { /* egal */ }
+    }
+  }
+  return n;
+}
+function updateWho() { const b = document.getElementById('whoBtn'); if (b) b.textContent = '👤 ' + (S.labeler || 'Name?'); }
 const EXPORT_SCHEMA = 6;   // Format von labels_video.csv: Spuren behavior, head_motion, hunt_phase
 
 // ---------- Label-Schema v6: Titel, Reihenfolge, Gruppen, Farben ----------
@@ -791,6 +807,7 @@ async function loadFiles(list) {
   if (missing.length) { startError('Es fehlt: ' + missing.join(', ') + '. Zieh am besten den ganzen Session-Ordner hinein.'); return; }
   if (S.loaded && S.unsaved && !confirm('Es gibt ungespeicherte Änderungen. Trotzdem eine andere Session laden? Dein Entwurf bleibt im Browser gesichert.')) return;
   try {
+    S.labeler = labelerName(false);
     const session = JSON.parse(await files['session.json'].text());
     const origRaw = parseLabels(await files['labels.csv'].text());
     const resumed = !!files['labels_video.csv'];
@@ -849,6 +866,8 @@ async function loadFiles(list) {
     S.loaded = true;
     $('#start').hidden = true; $('#app').hidden = false; $('#startErr').textContent = '';
     $('#sessionName').textContent = S.sessionId + (S.meta.label_schema_version ? ' · Schema v' + S.meta.label_schema_version : '');
+    updateWho();
+    if (syncJson && syncJson.labeler && S.labeler && syncJson.labeler !== S.labeler) toast('Hinweis: Diese Fassung hat ' + syncJson.labeler + ' gespeichert. Absprechen, bevor du weitermachst.', 8000);
     resize();
     S.windowMs = 10000;
     seek(S.hasVideo ? vStart() : 0);
@@ -1167,6 +1186,7 @@ function buildExport() {
     migrated_from_schema: S.migrated ? 4 : null,
     custom_labels: usedCustomLabels(),
     source: 'video_review',
+    labeler: S.labeler || null,
     time_base: 'Alle Zeiten in labels_video.csv sind Sensorzeit (t_ms der imu.csv).',
     video_file: S.videoName || null,
     video_start_ms_app: S.videoStartMs,
@@ -1726,6 +1746,7 @@ $('#openBtn').onclick = requestSwitch;
 $('#openChip').onclick = () => nextItem(1);
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
 
+$('#whoBtn').onclick = () => { S.labeler = labelerName(true); updateWho(); };
 for (const id of ['#pickDir', '#pickFiles']) $(id).addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) loadFiles(f); });
 const drop = $('#drop');
 document.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });

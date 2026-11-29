@@ -1,6 +1,6 @@
 # PawGuard Video-Labeler
 
-Mit dem Video-Labeler schärfst du die Live-Labels einer Session am Video nach. Er besteht aus einer einzigen Datei (`video-labeler.html`), läuft im Browser auf dem Mac und lädt nichts hoch.
+Mit dem Video-Labeler schärfst du die Live-Labels einer Session am Video nach. Er besteht aus einer einzigen Datei (`index.html`), läuft im Browser und lädt nichts hoch: Video und Daten bleiben auf deinem Rechner, auch wenn die Seite über GitHub Pages geöffnet wird.
 
 ## Spuren (Schema v6)
 
@@ -14,28 +14,20 @@ Bei Videos im Hochformat steht das Video links über die volle Höhe, rechts kom
 
 Sessions mit dem alten Schema v4 werden beim Öffnen automatisch umgerechnet: Aus Haltung und Aktivität wird „Verhalten“. Aus jedem Wechsel der Kopfhaltung wird eine kurze Kopfbewegung, als unsicher markiert, damit du sie am Video prüfst.
 
+**Öffnen:** https://pali98.github.io/pawguard-labeler/ (Safari oder Chrome). Beim ersten Öffnen fragt der Labeler nach deinem Namen. Er steht danach oben rechts (👤) und kommt beim Speichern als `labeler` in die Sync-Datei.
+
 ## Nach einer Session
 
-Einmalig vorab: das Daten-Repo klonen und Videos vom Hochladen ausschließen.
-
-```
-cd ~/Documents/Pawguard
-git clone git@github.com:Pali98/data-collection-.git data-collection
-cd data-collection
-printf '*.mov\n*.mp4\n' >> .gitignore
-git add .gitignore && git commit -m "Videos nicht hochladen" && git push
-```
-
-Dann nach jeder Session:
-
-1. **Neue Daten holen:** im Ordner `data-collection` `git pull` ausführen.
-2. **Video einsortieren:** `video.mov` in den passenden Ordner unter `data-collection/sessions/` legen. Er heißt genauso wie auf dem iPhone.
-3. **Labeler öffnen:** `video-labeler.html` in Safari öffnen und den Session-Ordner ins Fenster ziehen.
+1. **Neue Daten holen:** im Ordner `data-collection-` `git pull` ausführen.
+2. **Video holen:** Das Video liegt in Google Drive unter `PawGuard Videos/<session-ordner>/`.
+3. **Labeler öffnen** und den Session-Ordner aus `data-collection-/sessions/` **zusammen mit dem Video** ins Fenster ziehen (beide markieren, dann ziehen). Alternativ das Video vorher in den Session-Ordner legen; Videos werden von Git ignoriert.
 4. **Synchronisieren:** Video an einer gut sichtbaren Bewegung anhalten (Sync-Tap, Sprung, Schütteln), „Sync-Punkt setzen“ klicken und den passenden Ausschlag in den Sensorkurven anklicken.
 5. **Vorschläge prüfen:** Mit `N` von Vorschlag zu Vorschlag springen, mit ↩ übernehmen, mit `X` verwerfen (siehe unten).
 6. **Nachschärfen:** Fenster anklicken und Label wählen. Grenzen mit ← → bildgenau suchen und mit `B` setzen.
 7. **Speichern** (⌘S): Sind noch Vorschläge offen, fragt der Labeler nach: „Später weitermachen“ speichert den Stand als „in Arbeit“, „Trotzdem abschließen“ als „fertig geprüft“. Danach `<session>_labels_video.csv` und `<session>_video_sync.json` aus dem Download-Ordner in den Session-Ordner legen.
-8. **Hochladen:** `git add sessions`, `git commit -m "Video-Labels <session>"`, `git push`. Lehnt GitHub ab, weil die App inzwischen etwas hochgeladen hat: erst `git pull`, dann nochmal `git push`.
+8. **Hochladen:** im Ordner `data-collection-`: `git add sessions`, `git commit -m "Video-Labels <session> (<name>)"`, `git pull --rebase`, `git push`.
+
+Die Dateinamen bitte nicht ändern: Hannas Trainingsskript (`backend/activity_model.py` in `data-collection-`) liest genau `<session>_labels_video.csv` und verwendet sie nur, wenn in `<session>_video_sync.json` `review_status: done` steht.
 
 Liegen beide Dateien im Session-Ordner, arbeitest du beim nächsten Öffnen an dieser Fassung weiter. Die Live-Labels in `labels.csv` bleiben unverändert. Ungespeicherte Änderungen sichert der Browser zusätzlich als Entwurf.
 
