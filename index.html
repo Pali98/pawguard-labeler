@@ -224,7 +224,7 @@ dialog td:first-child { white-space: nowrap; }
     <tr><td><kbd>Leertaste</kbd></td><td>Abspielen / Pause</td></tr>
     <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>1 Bild zurück / vor (mit <kbd>⇧</kbd>: 1 Sekunde)</td></tr>
     <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Zur vorigen / nächsten Grenze der aktiven Spur</td></tr>
-    <tr><td><kbd>B</kbd></td><td>Nächstgelegene Grenze auf den Playhead setzen</td></tr>
+    <tr><td><kbd>B</kbd></td><td>Direkt nach <kbd>S</kbd>: Ende des Abschnitts am Playhead setzen (der Anfang bleibt). Sonst: nächstgelegene Grenze auf den Playhead setzen</td></tr>
     <tr><td><kbd>S</kbd></td><td>Segment am Playhead teilen</td></tr>
     <tr><td><kbd>U</kbd></td><td>Segment als unsicher markieren (an/aus)</td></tr>
     <tr><td><kbd>⌫</kbd></td><td>Segment löschen (der linke Nachbar übernimmt die Zeit)</td></tr>
@@ -997,16 +997,17 @@ function restore(sn) {
   if (keepFrame != null) S.playhead = clamp(tFromVideo(keepFrame), 0, S.duration);
   afterChange();
 }
-function undo() { if (!S.history.length) { toast('Nichts zum Rückgängigmachen'); return; } S.future.push(snapshot()); restore(S.history.pop()); }
-function redo() { if (!S.future.length) { toast('Nichts zum Wiederholen'); return; } S.history.push(snapshot()); restore(S.future.pop()); }
+function undo() { S.pendingSplit = null; if (!S.history.length) { toast('Nichts zum Rückgängigmachen'); return; } S.future.push(snapshot()); restore(S.history.pop()); }
+function redo() { S.pendingSplit = null; if (!S.future.length) { toast('Nichts zum Wiederholen'); return; } S.history.push(snapshot()); restore(S.future.pop()); }
 function afterChange() {
+  S.pendingSplit = null;
   resolveBoundsNearEdges();
   S.unsaved = true; saveDraft(); updateSaveState(); S.curKey = ''; renderSync(); renderSug(); S.dirty = true;
 }
 function setActive(level) {
   if (!S.levels.includes(level) || level === S.active) return;
   if (S.sel && S.sel.level !== level) S.sel = null;
-  S.active = level; S.curKey = ''; S.adding = null; renderPalette(); S.dirty = true;
+  S.active = level; S.curKey = ''; S.adding = null; S.pendingSplit = null; renderPalette(); S.dirty = true;
 }
 // Ziel fuer Label-Klick, U und Loeschen: das ausgewaehlte Fenster, sonst das Fenster am Playhead
 function targetIndex(level = S.active) {
@@ -1051,14 +1052,16 @@ function relabel(label) {
   const lvl = S.active, a = S.tracks[lvl], i = targetIndex();
   if (label == null && GAPFREE.has(lvl)) return;
   if (a[i].label === label && !a[i].sug) return;
-  if (EVENT_LEVELS.has(lvl) && a[i].label == null && label != null) { insertEvent(label); return; }
   pushHistory();
   const wasEmpty = a[i].label == null;
+  const len = a[i].e - a[i].s;
   a[i].label = label; a[i].huntId = null; delete a[i].sug;   // Umbenennen gilt als geprueft
   if (label == null) a[i].unsure = false;
   else if (wasEmpty) clipToSequence(lvl, i);
   S.tracks[lvl] = mergeSame(a);
   afterChange();
+  if (EVENT_LEVELS.has(lvl) && wasEmpty && label != null && len > 10000)
+    toast(`Ganzes Fenster gelabelt (${fmtSec(len)}). Zu lang? Mit ⌘Z zurück, dann mit S und B den Abschnitt schneiden.`, 6000);
 }
 function splitAt(T = S.playhead, silent = false) {
   const lvl = S.active, a = S.tracks[lvl], i = curIndex(lvl, T), g = a[i];
@@ -1070,7 +1073,8 @@ function doSplit() {
   const lvl = S.active, a = S.tracks[lvl], i = curIndex(), g = a[i], T = S.playhead;
   if (T - g.s < MIN_MS || g.e - T < MIN_MS) { toast('Zu nah an einer Grenze zum Teilen'); return; }
   pushHistory(); splitAt(T, true); afterChange();
-  toast('Geteilt. Wähl jetzt ein Label für den rechten Teil.');
+  S.pendingSplit = { level: lvl, t: T };
+  toast('Geteilt. Spul zum Ende des Abschnitts und drück B, oder wähl gleich ein Label für den rechten Teil.', 5000);
 }
 function fromHere(label) {
   const lvl = S.active;
@@ -1088,7 +1092,24 @@ function fromHere(label) {
   S.tracks[lvl] = mergeSame(a);
   afterChange();
 }
+// Nach S: B schneidet am Playhead das andere Ende, der Anfang vom S bleibt stehen
+function closeSplitSlice() {
+  const p = S.pendingSplit, lvl = S.active;
+  if (!p || p.level !== lvl) return false;
+  const a = S.tracks[lvl], T = S.playhead;
+  const j = a.findIndex((g, k) => k > 0 && Math.abs(g.s - p.t) < 0.5);
+  if (j < 0) { S.pendingSplit = null; return false; }
+  const i = T > p.t ? j : j - 1, g = a[i];          // Fenster direkt hinter bzw. vor dem Schnitt
+  if (T <= g.s || T >= g.e) { S.pendingSplit = null; return false; }   // Playhead liegt woanders: normales B
+  if (T - g.s < MIN_MS || g.e - T < MIN_MS) { toast('Zu nah an einer Grenze'); return true; }
+  pushHistory(); splitAt(T, true); afterChange();
+  const lo = Math.min(p.t, T), hi = Math.max(p.t, T);
+  select(lvl, (lo + hi) / 2);
+  toast(`Abschnitt ${fmt(lo)} bis ${fmt(hi)} ausgewählt. Klick jetzt ein Label.`);
+  return true;
+}
 function boundaryToPlayhead() {
+  if (closeSplitSlice()) return;
   const lvl = S.active, a = S.tracks[lvl], T = S.playhead;
   if (a.length < 2) { toast('Diese Spur hat keine Grenze'); return; }
   let best = -1, bd = Infinity;
@@ -1329,7 +1350,7 @@ function renderPalette() {
   $('#paletteTitle').textContent = 'Labels: ' + (LEVEL_TITLES[lvl] || lvl);
   $('#paletteHint').textContent = {
     behavior: 'Klick auf ein Label: gilt für das ausgewählte Fenster. Shift-Klick: ab dem roten Strich ein neues Fenster.',
-    head_motion: 'Fenster mit Bewegung auswählen und Label klicken. In einer Lücke entsteht eine Bewegung von 0,5 s. Leer entfernt sie.',
+    head_motion: 'Klick auf ein Label: gilt für das ausgewählte Fenster (z. B. mit S und B geschnitten). Shift-Klick in einer Lücke: Bewegung von 0,5 s am roten Strich. Leer entfernt sie.',
     hunt_phase: 'Jagdphasen nur innerhalb von Jagd oder Spiel. Klick: gilt für das ausgewählte Fenster.',
   }[lvl] || 'Klick auf ein Label: gilt für das ausgewählte Fenster.';
   $('#paletteHint').textContent += ' Mit + legst du in jeder Kategorie eigene Labels an.';
